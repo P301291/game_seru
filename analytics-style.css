@@ -1,0 +1,74 @@
+:root {
+    --bg-main: #090d16;
+    --bg-card: #111827;
+    --border-card: rgba(148, 163, 184, 0.22);
+    --accent: #38bdf8;
+}
+
+body {
+    background: radial-gradient(circle at top, #111d35 0%, var(--bg-main) 55%);
+    color: #f8fafc;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+}
+
+.kpi-card,
+.panel-card {
+    background: rgba(17, 24, 39, 0.92);
+    border: 1px solid var(--border-card);
+    border-radius: 18px;
+    padding: 18px;
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.kpi-label {
+    font-size: 0.82rem;
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.kpi-value {
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 4px 0;
+}
+
+.dark-input {
+    background-color: #0b1120;
+    border-color: #334155;
+    color: #f8fafc;
+}
+
+.dark-input:focus {
+    background-color: #0b1120;
+    border-color: var(--accent);
+    color: #f8fafc;
+    box-shadow: 0 0 0 0.2rem rgba(56, 189, 248, 0.2);
+}
+
+.feedback-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.feedback-item {
+    background: #0b1120;
+    border: 1px solid #1e293b;
+    border-radius: 14px;
+    padding: 14px 16px;
+}
+
+.feedback-meta {
+    font-size: 0.8rem;
+    color: #94a3b8;
+}
+
+canvas {
+    width: 100%;
+    display: block;
+}
