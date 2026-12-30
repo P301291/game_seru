@@ -176,6 +176,21 @@ body {
     text-align: center;
 }
 
+.victory-screen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(16, 185, 129, 0.3), rgba(9, 13, 22, 0.95));
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000;
+    padding: 16px;
+    text-align: center;
+}
+
 .game-over-screen {
     position: absolute;
     inset: 0;

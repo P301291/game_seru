@@ -31,13 +31,13 @@ function playSound(type) {
             gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
             osc.start(); osc.stop(audioCtx.currentTime + 0.15);
-        } else if (type === 'heal') {
+        } else if (type === 'heal' || type === 'win') {
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(850, audioCtx.currentTime + 0.3);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            osc.frequency.setValueAtTime(360, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.35);
+            gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
+            osc.start(); osc.stop(audioCtx.currentTime + 0.35);
         } else if (type === 'hit') {
             osc.type = 'square';
             osc.frequency.setValueAtTime(150, audioCtx.currentTime);
@@ -88,16 +88,29 @@ const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
 renderer.setSize(Math.max(container.clientWidth, 320), Math.max(container.clientHeight, 320), false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
 scene.add(ambientLight);
 
-const dirLight = new THREE.DirectionalLight(0xfffaed, 1.0);
-dirLight.position.set(180, 250, 120);
+const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.65);
+scene.add(hemiLight);
+
+const dirLight = new THREE.DirectionalLight(0xfffaed, 1.15);
+dirLight.position.set(140, 210, 100);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
 dirLight.shadow.mapSize.height = 2048;
+dirLight.shadow.camera.near = 10;
+dirLight.shadow.camera.far = 520;
+const shadowExtent = 110;
+dirLight.shadow.camera.left = -shadowExtent;
+dirLight.shadow.camera.right = shadowExtent;
+dirLight.shadow.camera.top = shadowExtent;
+dirLight.shadow.camera.bottom = -shadowExtent;
 scene.add(dirLight);
+scene.add(dirLight.target);
 
 let playerState = {
     gender: 'male',
@@ -111,6 +124,7 @@ let playerState = {
     mode: 'walk',
     activeVehicle: null,
     isGameOver: false,
+    isVictory: false,
     isPaused: true, // Tahan sampai karakter dipilih
     velocityY: 0,
     isGrounded: true
@@ -119,9 +133,81 @@ let playerState = {
 const collisionBoxes = [];
 let terrainMesh;
 const dynamicEnvironment = [];
+const activeParticles = [];
+let victoryAutoTimer = null;
+let victoryCountdownInterval = null;
 
 function getTerrainHeight(x, z) {
     return Math.sin(x * 0.04) * Math.cos(z * 0.04) * (currentLevelData.level * 1.8);
+}
+
+function createProceduralTerrainTexture(levelObj) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#' + levelObj.color.toString(16).padStart(6, '0');
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 1800; i++) {
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        const r = 1 + Math.random() * 3.5;
+        ctx.fillStyle = levelObj.level === 6
+            ? (Math.random() > 0.85 ? 'rgba(251, 146, 60, 0.48)' : 'rgba(15, 23, 42, 0.25)')
+            : (Math.random() > 0.5 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.12)');
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    if (levelObj.level === 7) {
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 256; g += 32) {
+            ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 256); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(256, g); ctx.stroke();
+        }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(28, 28);
+    return tex;
+}
+
+function spawnExplosionEffect(pos, color = 0xf97316, count = 14) {
+    const ring = new THREE.Mesh(
+        new THREE.SphereGeometry(4.2, 18, 18),
+        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.72 })
+    );
+    ring.position.copy(pos);
+    scene.add(ring);
+    setTimeout(() => scene.remove(ring), 240);
+
+    for (let i = 0; i < count; i++) {
+        const p = new THREE.Mesh(
+            new THREE.BoxGeometry(0.35, 0.35, 0.35),
+            new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : color })
+        );
+        p.position.copy(pos);
+        const vel = new THREE.Vector3(
+            (Math.random() - 0.5) * 0.85,
+            Math.random() * 0.65 + 0.15,
+            (Math.random() - 0.5) * 0.85
+        );
+        scene.add(p);
+        activeParticles.push({ mesh: p, vel, life: 28 });
+    }
+}
+
+function appendGameLog(msg, sql = '') {
+    const logEl = document.getElementById('gameLog');
+    if (logEl) logEl.innerHTML += `<br>[Level ${currentLevelData.level}] ${msg}`;
+    const sqlEl = document.getElementById('sqlLog');
+    if (sqlEl && sql) sqlEl.innerHTML += `<br>${sql}`;
 }
 
 // FUNGSI MULTI-VEGETASI LENGKAP
@@ -130,12 +216,12 @@ function createVariedFlora(x, z, lvl) {
     const floraGroup = new THREE.Group();
 
     if (floraType === 0) {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }));
         trunk.position.y = 1.5; trunk.castShadow = true; floraGroup.add(trunk);
-        const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 7), new THREE.MeshStandardMaterial({ color: lvl === 3 ? 0xf8fafc : 0x166534, flatShading: true }));
+        const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 7), new THREE.MeshStandardMaterial({ color: lvl === 3 ? 0xf8fafc : 0x166534, roughness: 0.85, flatShading: true }));
         foliage1.position.y = 3.5; foliage1.castShadow = true; floraGroup.add(foliage1);
     } else if (floraType === 1) {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
         trunk.position.y = 1.1; trunk.castShadow = true; floraGroup.add(trunk);
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: lvl === 6 ? 0xea580c : 0x22c55e, roughness: 0.8, flatShading: true }));
         crown.position.y = 3.2; crown.castShadow = true; floraGroup.add(crown);
@@ -145,10 +231,10 @@ function createVariedFlora(x, z, lvl) {
         const flower = new THREE.Mesh(new THREE.SphereGeometry(0.3, 5, 5), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
         flower.position.set(0.4, 1.3, 0.3); floraGroup.add(flower);
     } else {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4.0, 6), new THREE.MeshStandardMaterial({ color: 0x854d0e }));
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4.0, 6), new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.9 }));
         trunk.position.y = 2.0; trunk.rotation.z = 0.05; trunk.castShadow = true; floraGroup.add(trunk);
         for (let d = 0; d < 4; d++) {
-            const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+            const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 }));
             leaf.position.y = 3.8; leaf.rotation.y = (Math.PI / 2) * d; leaf.rotation.x = 0.35;
             floraGroup.add(leaf);
         }
@@ -182,7 +268,12 @@ function buildEnvironmentForLevel(levelObj) {
     }
     terrainGeo.computeVertexNormals();
 
-    const terrainMat = new THREE.MeshStandardMaterial({ color: levelObj.color, roughness: 0.8, metalness: 0.1, flatShading: true });
+    const terrainMat = new THREE.MeshStandardMaterial({
+        map: createProceduralTerrainTexture(levelObj),
+        roughness: 0.82,
+        metalness: levelObj.level === 7 ? 0.35 : 0.08,
+        flatShading: true
+    });
     terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
     terrainMesh.receiveShadow = true;
     scene.add(terrainMesh);
@@ -273,11 +364,11 @@ scene.add(playerGroup);
 const planes = [];
 function createStandardPlane(x, z, colorMain, name) {
     const planeGroup = new THREE.Group();
-    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.65, 6.5, 12), new THREE.MeshStandardMaterial({ color: colorMain }));
-    fuselage.rotation.x = Math.PI / 2; fuselage.position.y = 1.2; planeGroup.add(fuselage);
+    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.65, 6.5, 12), new THREE.MeshStandardMaterial({ color: colorMain, metalness: 0.4, roughness: 0.35 }));
+    fuselage.rotation.x = Math.PI / 2; fuselage.position.y = 1.2; fuselage.castShadow = true; planeGroup.add(fuselage);
 
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 1.9), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-    wing.position.set(0, 1.45, 0); planeGroup.add(wing);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 1.9), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    wing.position.set(0, 1.45, 0); wing.castShadow = true; planeGroup.add(wing);
 
     const prop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
     prop.position.set(0, 1.2, 3.3); prop.name = "propeller"; planeGroup.add(prop);
@@ -308,6 +399,7 @@ function spawnEnemiesForLevel(count) {
         scene.add(enemy);
         enemies.push(enemy);
     }
+    updateHUD();
 }
 spawnEnemiesForLevel(currentLevelData.enemies);
 
@@ -401,7 +493,7 @@ function enemyShoot(enemy) {
 }
 
 function reducePlayerHp(amount) {
-    if (playerState.isGameOver) return;
+    if (playerState.isGameOver || playerState.isVictory) return;
     playerState.hp -= amount;
     if (playerState.hp <= 0) {
         playerState.hp = 0; playerState.isGameOver = true;
@@ -411,6 +503,83 @@ function reducePlayerHp(amount) {
         playSound('hit'); showToast("Terkena Serangan Musuh! (-" + amount + " HP)");
     }
     updateHUD();
+}
+
+function checkLevelVictory() {
+    if (playerState.isVictory || playerState.isGameOver) return;
+    if (enemies.length > 0) return;
+
+    playerState.isVictory = true;
+    playerState.isPaused = true;
+    resetJoystick();
+
+    const bonus = 100 + currentLevelData.level * 50;
+    playerState.gold += bonus;
+    updateHUD();
+    playSound('win');
+
+    const hasNext = currentLevelData.level < gameLevels.length;
+    const screen = document.getElementById('victoryScreen');
+    const sub = document.getElementById('victorySubtitle');
+    const bonusEl = document.getElementById('victoryBonus');
+    const nextBtn = document.getElementById('btnNextLevel');
+    const cdEl = document.getElementById('victoryCountdown');
+
+    if (sub) {
+        sub.innerText = hasNext
+            ? `Semua musuh di Level ${currentLevelData.level} (${currentLevelData.name}) berhasil dikalahkan!`
+            : `Luar biasa! Semua musuh di Level Terakhir (${currentLevelData.name}) telah ditaklukkan!`;
+    }
+    if (bonusEl) bonusEl.innerText = `Bonus +${bonus} Gold`;
+    if (nextBtn) {
+        nextBtn.innerHTML = hasNext
+            ? '<i class="bi bi-arrow-right-circle-fill me-2"></i>Lanjut ke Level Berikutnya'
+            : '<i class="bi bi-arrow-repeat me-2"></i>Ulang dari Level 1';
+    }
+    if (screen) screen.style.display = 'flex';
+
+    appendGameLog(
+        `SELAMAT ANDA MENANG! Bonus +${bonus} Gold.`,
+        `UPDATE player_progress SET level = ${hasNext ? currentLevelData.level + 1 : 1}, gold = ${playerState.gold};`
+    );
+
+    let sisaDetik = 3;
+    if (cdEl) {
+        cdEl.innerText = hasNext
+            ? `Otomatis lanjut ke Level ${currentLevelData.level + 1} dalam ${sisaDetik} detik...`
+            : `Otomatis mengulang dari Level 1 dalam ${sisaDetik} detik...`;
+    }
+
+    clearInterval(victoryCountdownInterval);
+    clearTimeout(victoryAutoTimer);
+
+    victoryCountdownInterval = setInterval(() => {
+        sisaDetik -= 1;
+        if (cdEl && sisaDetik > 0) {
+            cdEl.innerText = hasNext
+                ? `Otomatis lanjut ke Level ${currentLevelData.level + 1} dalam ${sisaDetik} detik...`
+                : `Otomatis mengulang dari Level 1 dalam ${sisaDetik} detik...`;
+        }
+    }, 1000);
+
+    victoryAutoTimer = setTimeout(() => {
+        if (playerState.isVictory) advanceToNextLevel();
+    }, 3200);
+}
+
+function advanceToNextLevel() {
+    clearInterval(victoryCountdownInterval);
+    clearTimeout(victoryAutoTimer);
+
+    const screen = document.getElementById('victoryScreen');
+    if (screen) screen.style.display = 'none';
+
+    const nextLevel = currentLevelData.level < gameLevels.length ? currentLevelData.level + 1 : 1;
+    playerState.isVictory = false;
+    playerState.hp = Math.min(playerState.maxHp, playerState.hp + 25);
+    playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+    updateHUD();
+    selectLevel(nextLevel);
 }
 
 // 5. KATALOG BANGUNAN, KEBUN & TOKO SENJATA
@@ -551,7 +720,12 @@ function buildSelectedObject(type, cost) {
 }
 
 function openLevelSelect() {
+    clearInterval(victoryCountdownInterval);
+    clearTimeout(victoryAutoTimer);
+    document.getElementById('victoryScreen').style.display = 'none';
+    playerState.isVictory = false;
     playerState.isPaused = true;
+
     const modal = document.getElementById('levelSelectModal');
     const levelContainer = document.getElementById('levelContainer');
     levelContainer.innerHTML = '';
@@ -582,6 +756,7 @@ function selectLevel(lvlNum) {
     spawnCrystals(25);
 
     document.getElementById('levelSelectModal').style.display = 'none';
+    playerState.isVictory = false;
     playerState.isPaused = false;
     showToast("Level " + lvlNum + " (" + currentLevelData.name + ") siap dimainkan!");
 }
@@ -639,7 +814,7 @@ function interactVehicle() {
 }
 
 function shootBullet() {
-    if (playerState.isPaused || playerState.isGameOver) return;
+    if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
     let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
     let startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.2, 0));
 
@@ -791,6 +966,17 @@ if (btnFire) {
 function animate() {
     requestAnimationFrame(animate);
 
+    for (let i = activeParticles.length - 1; i >= 0; i--) {
+        const p = activeParticles[i];
+        p.mesh.position.add(p.vel);
+        p.vel.y -= 0.03;
+        p.life -= 1;
+        if (p.life <= 0) {
+            scene.remove(p.mesh);
+            activeParticles.splice(i, 1);
+        }
+    }
+
     if (playerState.isPaused || playerState.isGameOver) {
         renderer.render(scene, camera);
         return;
@@ -870,33 +1056,36 @@ function animate() {
         }
     });
 
-    bombs.forEach((bomb, bIdx) => {
+    for (let bIdx = bombs.length - 1; bIdx >= 0; bIdx--) {
+        const bomb = bombs[bIdx];
         bomb.position.addScaledVector(bomb.userData.dir, 0.45);
         bomb.position.y += bomb.userData.velocityY;
         bomb.userData.velocityY -= 0.015;
+        bomb.userData.life--;
 
         let targetGroundY = getTerrainHeight(bomb.position.x, bomb.position.z);
         if (bomb.position.y <= targetGroundY + 0.2 || bomb.userData.life <= 0) {
             playSound('explosion');
-            const explosionMesh = new THREE.Mesh(new THREE.SphereGeometry(4.5, 16, 16), new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.8 }));
-            explosionMesh.position.copy(bomb.position);
-            scene.add(explosionMesh);
-            setTimeout(() => scene.remove(explosionMesh), 250);
+            spawnExplosionEffect(bomb.position, 0xef4444, 18);
 
-            enemies.forEach((enemy, eIdx) => {
+            for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+                const enemy = enemies[eIdx];
                 if (bomb.position.distanceTo(enemy.position) < 6.0) {
                     enemy.userData.hp -= bomb.userData.damage;
                     if (enemy.userData.hp <= 0) {
+                        spawnExplosionEffect(enemy.position, 0xf97316, 10);
                         scene.remove(enemy); enemies.splice(eIdx, 1);
                         playerState.gold += 35; updateHUD();
                     }
                 }
-            });
+            }
             scene.remove(bomb); bombs.splice(bIdx, 1);
+            checkLevelVictory();
         }
-    });
+    }
 
-    enemyBullets.forEach((eb, ebIdx) => {
+    for (let ebIdx = enemyBullets.length - 1; ebIdx >= 0; ebIdx--) {
+        const eb = enemyBullets[ebIdx];
         eb.position.addScaledVector(eb.userData.dir, 0.6);
         eb.userData.life--;
         if (eb.position.distanceTo(playerGroup.position) < 1.6) {
@@ -905,35 +1094,45 @@ function animate() {
         } else if (eb.userData.life <= 0) {
             scene.remove(eb); enemyBullets.splice(ebIdx, 1);
         }
-    });
+    }
 
-    bullets.forEach((b, bIdx) => {
+    for (let bIdx = bullets.length - 1; bIdx >= 0; bIdx--) {
+        const b = bullets[bIdx];
         b.position.addScaledVector(b.userData.dir, 1.0);
         b.userData.life--;
-        enemies.forEach((enemy, eIdx) => {
+        let hitEnemy = false;
+
+        for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
+            const enemy = enemies[eIdx];
             if (b.position.distanceTo(enemy.position) < 1.6) {
                 scene.remove(b); bullets.splice(bIdx, 1);
+                hitEnemy = true;
                 enemy.userData.hp -= b.userData.damage;
                 if (enemy.userData.hp <= 0) {
+                    spawnExplosionEffect(enemy.position, 0xf97316, 10);
                     scene.remove(enemy); enemies.splice(eIdx, 1);
                     playerState.gold += 30; updateHUD();
                     showToast("Musuh dikalahkan! (+30 Gold)");
+                    checkLevelVictory();
                 }
+                break;
             }
-        });
-        if (b.userData.life <= 0) { scene.remove(b); bullets.splice(bIdx, 1); }
-    });
+        }
+        if (!hitEnemy && b.userData.life <= 0) { scene.remove(b); bullets.splice(bIdx, 1); }
+    }
 
-    coins.forEach((coin, cIdx) => {
+    for (let cIdx = coins.length - 1; cIdx >= 0; cIdx--) {
+        const coin = coins[cIdx];
         coin.rotation.z += 0.05;
         if (playerGroup.position.distanceTo(coin.position) < 1.5) {
             scene.remove(coin); coins.splice(cIdx, 1);
             playerState.gold += 25; playSound('coin'); updateHUD();
             showToast("Mendapat +25 Gold!");
         }
-    });
+    }
 
-    lifeCrystals.forEach((crystal, cIdx) => {
+    for (let cIdx = lifeCrystals.length - 1; cIdx >= 0; cIdx--) {
+        const crystal = lifeCrystals[cIdx];
         crystal.rotation.y += 0.05;
         if (playerGroup.position.distanceTo(crystal.position) < 1.6) {
             scene.remove(crystal); lifeCrystals.splice(cIdx, 1);
@@ -941,7 +1140,10 @@ function animate() {
             playSound('heal'); updateHUD();
             showToast("Kristal Merah Ditambahkan (+35 HP)!");
         }
-    });
+    }
+
+    dirLight.position.set(playerGroup.position.x + 120, playerGroup.position.y + 180, playerGroup.position.z + 90);
+    dirLight.target.position.copy(playerGroup.position);
 
     camera.position.x += (playerGroup.position.x - camera.position.x) * 0.1;
     camera.position.y += (playerGroup.position.y + 12 - camera.position.y) * 0.1;
@@ -974,6 +1176,8 @@ function selectGender(gender) {
 function updateHUD() {
     document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp;
     document.getElementById('hudGold').innerText = playerState.gold;
+    const enemyEl = document.getElementById('hudEnemies');
+    if (enemyEl) enemyEl.innerText = enemies.length;
 }
 
 function showToast(text) {
@@ -984,11 +1188,16 @@ function showToast(text) {
 }
 
 function restartGame() {
+    clearInterval(victoryCountdownInterval);
+    clearTimeout(victoryAutoTimer);
     playerState.hp = 100;
     playerState.isGameOver = false;
+    playerState.isVictory = false;
     playerState.isPaused = false;
     resetJoystick();
     playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
     document.getElementById('gameOverScreen').style.display = 'none';
+    document.getElementById('victoryScreen').style.display = 'none';
+    spawnEnemiesForLevel(currentLevelData.enemies);
     updateHUD();
 }

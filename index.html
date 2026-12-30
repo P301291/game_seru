@@ -50,6 +50,9 @@
                             <div class="hud-card text-warning">
                                 <i class="bi bi-coin text-warning"></i> <span id="hudGold">350</span>
                             </div>
+                            <div class="hud-card text-rose" style="color:#fda4af;">
+                                <i class="bi bi-crosshair"></i> Musuh <span id="hudEnemies">6</span>
+                            </div>
                             <div class="hud-card text-success" id="vehicleStatusBadge">
                                 <i class="bi bi-person-walking text-success"></i> Jalan Kaki
                             </div>
@@ -103,6 +106,30 @@
                         <div class="d-flex gap-3 flex-wrap justify-content-center px-3" id="buildOptionsContainer" style="max-width: 800px; max-height: 60vh; overflow-y: auto;">
                         </div>
                         <button class="btn btn-outline-secondary mt-3 rounded-pill px-4" onclick="closeBuildModal()">Tutup / Batal</button>
+                    </div>
+
+                    <!-- Layar Menang Level -->
+                    <div id="victoryScreen" class="victory-screen">
+                        <h1 class="fw-bold text-warning mb-2" style="font-size: clamp(2rem, 6vw, 3.4rem);">
+                            <i class="bi bi-trophy-fill me-2"></i>SELAMAT ANDA MENANG!
+                        </h1>
+                        <p class="text-light fs-5 mb-2 text-center px-3" id="victorySubtitle">
+                            Semua musuh di Level 1 berhasil dikalahkan!
+                        </p>
+                        <div class="badge bg-success fs-6 px-4 py-2 mb-3" id="victoryBonus">
+                            Bonus +150 Gold
+                        </div>
+                        <p class="text-info small mb-4" id="victoryCountdown">
+                            Otomatis lanjut ke level berikutnya dalam 3 detik...
+                        </p>
+                        <div class="d-flex gap-3 flex-wrap justify-content-center">
+                            <button class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark shadow" id="btnNextLevel" onclick="advanceToNextLevel()">
+                                <i class="bi bi-arrow-right-circle-fill me-2"></i>Lanjut ke Level Berikutnya
+                            </button>
+                            <button class="btn btn-outline-light btn-lg rounded-pill px-4 fw-bold" onclick="openLevelSelect()">
+                                Pilih Level
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Layar Game Over -->
