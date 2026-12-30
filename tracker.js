@@ -1,29 +1,44 @@
 (function () {
     const ANALYTICS_KEY = 'megaWorld3D_analytics_v1';
     const VISITOR_KEY = 'megaWorld3D_visitor_id';
+    const API_ENDPOINT = ''; // Isi misal '/api/analytics.php' jika pakai PHP/MySQL
+
     const startedAt = Date.now();
+    let sessionSaved = false;
 
     function todayKey() {
-        return new Date().toISOString().slice(0, 10);
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+    }
+
+    function defaultData() {
+        return {
+            totalVisits: 0,
+            uniqueVisitorIds: [],
+            dailyVisits: {},
+            sessions: [],
+            feedbacks: []
+        };
     }
 
     function load() {
         try {
-            return JSON.parse(localStorage.getItem(ANALYTICS_KEY)) || {};
+            return { ...defaultData(), ...(JSON.parse(localStorage.getItem(ANALYTICS_KEY)) || {}) };
         } catch (e) {
-            return {};
+            return defaultData();
         }
     }
 
-    const data = {
-        totalVisits: 0,
-        uniqueVisitorIds: [],
-        dailyVisits: {},
-        sessions: [],
-        feedbacks: [],
-        ...load()
-    };
+    function save(data) {
+        try {
+            localStorage.setItem(ANALYTICS_KEY, JSON.stringify(data));
+        } catch (e) {}
+    }
 
+    const data = load();
     let visitorId = localStorage.getItem(VISITOR_KEY);
     if (!visitorId) {
         visitorId = 'v_' + Math.random().toString(36).slice(2, 10);
@@ -36,26 +51,47 @@
     }
     const key = todayKey();
     data.dailyVisits[key] = (data.dailyVisits[key] || 0) + 1;
-    localStorage.setItem(ANALYTICS_KEY, JSON.stringify(data));
+    save(data);
 
-    window.addEventListener('beforeunload', () => {
+    if (API_ENDPOINT) {
+        fetch(API_ENDPOINT, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'visit', visitorId, day: key }),
+            keepalive: true
+        }).catch(() => {});
+    }
+
+    function recordSessionOnce() {
+        if (sessionSaved) return;
         const durationSec = Math.round((Date.now() - startedAt) / 1000);
         if (durationSec < 2) return;
-        const latest = {
-            totalVisits: 0,
-            uniqueVisitorIds: [],
-            dailyVisits: {},
-            sessions: [],
-            feedbacks: [],
-            ...load()
-        };
-        latest.sessions.push({
+        sessionSaved = true;
+
+        const latest = load();
+        const payload = {
             durationSec,
             level: window.currentLevelData ? window.currentLevelData.level : 1,
             gold: window.playerState ? window.playerState.gold : 0,
             at: new Date().toISOString()
-        });
+        };
+        latest.sessions.push(payload);
         latest.sessions = latest.sessions.slice(-200);
-        localStorage.setItem(ANALYTICS_KEY, JSON.stringify(latest));
+        save(latest);
+
+        if (API_ENDPOINT) {
+            fetch(API_ENDPOINT, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'session', visitorId, session: payload }),
+                keepalive: true
+            }).catch(() => {});
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') recordSessionOnce();
     });
+    window.addEventListener('pagehide', recordSessionOnce);
+    window.addEventListener('beforeunload', recordSessionOnce);
 })();
