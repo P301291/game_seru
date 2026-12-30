@@ -1,0 +1,181 @@
+:root {
+    --bg-dark: #090d16;
+    --panel-bg: rgba(15, 23, 42, 0.92);
+    --accent: #38bdf8;
+    --accent-gold: #fbbf24;
+}
+
+body {
+    background-color: var(--bg-dark);
+    color: #f8fafc;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    margin: 0;
+    padding: 12px 0;
+    overflow-x: hidden;
+    user-select: none;
+    perspective: 1500px;
+}
+
+#canvasContainer {
+    width: 100%;
+    height: 680px;
+    position: relative;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 
+        0 25px 50px -12px rgba(0, 0, 0, 0.9),
+        0 0 30px rgba(56, 189, 248, 0.25),
+        inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    transform-style: preserve-3d;
+    transform: rotateX(1deg);
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+#threeCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.hud-top {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    right: 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 20;
+    transform: translateZ(40px);
+}
+
+.hud-card {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 16px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    pointer-events: auto;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.15);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transform: translateZ(20px);
+    transition: transform 0.3s ease;
+}
+
+#minimapContainer {
+    width: 140px;
+    height: 140px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    overflow: hidden;
+    z-index: 25;
+    box-shadow: 0 0 25px rgba(56, 189, 248, 0.5), inset 0 0 15px rgba(56, 189, 248, 0.3);
+    pointer-events: auto;
+    transform: translateZ(50px);
+}
+
+#minimapCanvas {
+    width: 100%;
+    height: 100%;
+}
+
+.build-toolbar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateZ(60px);
+    background: rgba(15, 23, 42, 0.92);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 35px;
+    padding: 12px 26px;
+    display: flex;
+    gap: 12px;
+    z-index: 20;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.2);
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+}
+
+.toast-notify {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%) translateZ(70px);
+    background: rgba(15, 23, 42, 0.98);
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 12px 28px;
+    border-radius: 25px;
+    font-size: 13px;
+    font-weight: 700;
+    display: none;
+    z-index: 30;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.8), 0 0 15px rgba(56, 189, 248, 0.3);
+}
+
+.console-box {
+    background-color: #060911;
+    color: #38bdf8;
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 12px;
+    height: 120px;
+    overflow-y: auto;
+    border-radius: 12px;
+    padding: 10px;
+    border: 1px solid #1e293b;
+    box-shadow: inset 0 4px 8px rgba(0,0,0,0.8);
+}
+
+.modal-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(9, 13, 22, 0.95);
+    backdrop-filter: blur(10px);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999 !important;
+    transform: translateZ(100px);
+}
+
+.game-over-screen {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(127, 29, 29, 0.95);
+    backdrop-filter: blur(10px);
+    display: none;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    z-index: 10000 !important;
+    transform: translateZ(100px);
+}
+
+.control-key {
+    background: #1e293b;
+    border: 1px solid #475569;
+    padding: 3px 8px;
+    border-radius: 6px;
+    color: #38bdf8;
+    font-weight: bold;
+    box-shadow: 0 3px 0 #0f172a;
+}

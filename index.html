@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Mega World Adventure - 8 Levels Edition</title>
+    <!-- Bootstrap 5 & Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Library Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div class="container-fluid px-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-12">
+            
+            <!-- Header Game -->
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                    <h4 class="fw-bold m-0 text-info">
+                        <i class="bi bi-globe-americas me-2"></i>3D Open World - 8 Levels & Multi-Location Edition
+                    </h4>
+                    <small class="text-secondary">Tingkat Kesulitan Berbeda | Pilih Lokasi Arena | Grafis 3D Realistis</small>
+                </div>
+                <div>
+                    <span class="badge bg-primary px-3 py-2"><i class="bi bi-cpu-fill me-1"></i> Three.js WebGL Engine</span>
+                </div>
+            </div>
+
+            <!-- Canvas Utama Game 3D -->
+            <div class="card bg-dark border-secondary p-2 mb-3">
+                <div id="canvasContainer">
+                    <canvas id="threeCanvas"></canvas>
+
+                    <!-- Minimap Radar -->
+                    <div id="minimapContainer">
+                        <canvas id="minimapCanvas"></canvas>
+                    </div>
+
+                    <!-- Modal Pemilihan Karakter Awal -->
+                    <div id="genderModal" class="modal-overlay">
+                        <h2 class="fw-bold text-info mb-2"><i class="bi bi-person-bounding-box me-2"></i>Pilih Pahlawan Anda</h2>
+                        <p class="text-secondary small mb-4">Pilih karakter 3D padat & solid untuk mulai menjelajah:</p>
+                        <div class="d-flex gap-4">
+                            <button class="btn btn-outline-info btn-lg px-4 py-3 text-center" onclick="selectGender('male')">
+                                <div class="fs-1">👦</div>
+                                <div class="fw-bold mt-2">Laki-Laki</div>
+                                <small class="text-muted">Topi Petualang & Kostum Biru</small>
+                            </button>
+                            <button class="btn btn-outline-danger btn-lg px-4 py-3 text-center" onclick="selectGender('female')">
+                                <div class="fs-1">👧</div>
+                                <div class="fw-bold mt-2">Perempuan</div>
+                                <small class="text-muted">Pita Merah & Kostum Pink</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Modal Pemilihan Level & Lokasi (8 Level) -->
+                    <div id="levelSelectModal" class="modal-overlay" style="display: none;">
+                        <h2 class="fw-bold text-warning mb-2"><i class="bi bi-map-fill me-2"></i>Pilih Level & Lokasi Arena</h2>
+                        <p class="text-secondary small mb-4">Setiap level memiliki tingkat kesulitan, musuh, dan lokasi lingkungan yang unik:</p>
+                        <div class="d-flex gap-3 flex-wrap justify-content-center px-4" style="max-width: 950px; max-height: 450px; overflow-y: auto;" id="levelContainer">
+                            <!-- Tombol 8 Level akan di-generate via JS -->
+                        </div>
+                    </div>
+
+                    <!-- Modal Katalog Pembangunan & Toko -->
+                    <div id="buildModal" class="modal-overlay" style="display: none;">
+                        <h3 class="fw-bold text-warning mb-2" id="modalTitle">Pilih Katalog</h3>
+                        <p class="text-secondary small mb-3">Objek akan dibangun di depan lokasi Anda saat ini:</p>
+                        <div class="d-flex gap-3 flex-wrap justify-content-center px-4" id="buildOptionsContainer" style="max-width: 800px; max-height: 420px; overflow-y: auto;">
+                        </div>
+                        <button class="btn btn-outline-secondary mt-3 rounded-pill px-4" onclick="closeBuildModal()">Tutup / Batal</button>
+                    </div>
+
+                    <!-- Layar Game Over -->
+                    <div id="gameOverScreen" class="game-over-screen">
+                        <h1 class="fw-bold text-white mb-2" style="font-size: 3.5rem;"><i class="bi bi-skull me-2"></i>GAME OVER</h1>
+                        <p class="text-light fs-5 mb-4">Karakter Anda gugur dalam pertempuran!</p>
+                        <button class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-danger shadow" onclick="restartGame()">
+                            <i class="bi bi-arrow-counterclockwise me-2"></i>Coba Lagi / Respawn
+                        </button>
+                    </div>
+
+                    <!-- HUD Status Atas -->
+                    <div class="hud-top">
+                        <div class="d-flex gap-2 flex-wrap">
+                            <div class="hud-card text-info">
+                                <i class="bi bi-shield-fill text-info"></i> Level <span id="hudLevel">1</span> (<span id="hudLocationName">Hutan Tropis</span>)
+                            </div>
+                            <div class="hud-card text-danger">
+                                <i class="bi bi-heart-fill text-danger"></i> HP <span id="hudHp">100/100</span>
+                            </div>
+                            <div class="hud-card text-warning">
+                                <i class="bi bi-coin text-warning"></i> <span id="hudGold">350</span> Gold
+                            </div>
+                            <div class="hud-card text-success" id="vehicleStatusBadge">
+                                <i class="bi bi-person-walking text-success"></i> Moda: Jalan Kaki
+                            </div>
+                            <div class="hud-card text-light">
+                                🔫 Senjata: <span id="hudWeapon" class="text-warning">Pistol Standard</span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button class="hud-card btn btn-warning text-dark fw-bold border-0 px-3" onclick="openLevelSelect()">
+                                <i class="bi bi-list-nested me-1"></i> Pilih Level / Lokasi
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Floating Toolbar Pembangunan & Kontrol -->
+                    <div class="build-toolbar">
+                        <button class="btn btn-sm btn-info rounded-pill px-3 fw-bold" onclick="interactVehicle()">
+                            🚗/✈️/🛶 NAIK/TURUN (E)
+                        </button>
+                        <button class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="openBuildMenu('house')">
+                            🏠 Rumah & Benteng
+                        </button>
+                        <button class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="openBuildMenu('farm')">
+                            🌾 Sawah & Kebun
+                        </button>
+                        <button class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="openBuildMenu('weapon')">
+                            🛒 Toko Senjata
+                        </button>
+                        <button class="btn btn-sm btn-danger rounded-pill px-3 fw-bold ms-2" onclick="shootBullet()">
+                            🔫 TEMBAK (Enter)
+                        </button>
+                    </div>
+
+                    <!-- Toast Notifikasi -->
+                    <div id="toastMsg" class="toast-notify">
+                        <i class="bi bi-info-circle-fill text-info me-2"></i><span id="toastText">Selamat Datang di 3D Mega World!</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-2 px-2 text-secondary small">
+                    <div>
+                        <i class="bi bi-keyboard me-1"></i> <strong>KONTROL:</strong> <span class="control-key">W,A,S,D</span> Gerak | <span class="control-key">SPACEBAR</span> Lompat/Terbang | <span class="control-key">ENTER</span> Tembak | <span class="control-key">E</span> Naik/Turun Kendaraan
+                    </div>
+                    <div>
+                        <span class="text-info"><i class="bi bi-geo-alt-fill me-1"></i>Koordinat: X: <span id="posX">0</span>, Z: <span id="posZ">0</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Log Backend (PHP & MySQL) -->
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="card bg-dark border-secondary p-3">
+                        <h6 class="fw-bold text-info mb-2"><i class="bi bi-terminal me-2"></i>Log Aktivitas Game</h6>
+                        <div id="gameLog" class="console-box">
+                            [System] Berhasil memuat sistem 8 Level & Multi-Lokasi Arena!<br>
+                            [Engine] Three.js renderer & pencahayaan realistis aktif.
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-dark border-secondary p-3">
+                        <h6 class="fw-bold text-warning mb-2"><i class="bi bi-database-fill-gear me-2"></i>Simulasi Simpan Data (PHP & MySQL API)</h6>
+                        <div id="sqlLog" class="console-box" style="color: #f59e0b;">
+                            -- Menunggu perintah simpan progres level...<br>
+                            SELECT * FROM player_progress WHERE level = 1;
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Custom JS -->
+<script src="script.js"></script>
+</body>
+</html>
