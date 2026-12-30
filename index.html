@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>3D Mega World Adventure - Candra Argadinata, S.Kom</title>
     <!-- Bootstrap 5 & Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -16,12 +16,12 @@
 </head>
 <body>
 
-<div class="container-fluid px-4">
+<div class="container-fluid px-2 px-md-4">
     <div class="row justify-content-center">
         <div class="col-lg-12">
             
             <!-- Header Game -->
-            <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
                 <div>
                     <h4 class="fw-bold m-0 text-info">
                         <i class="bi bi-globe-americas me-2"></i>3D Open World - 8 Levels & Multi-Location Edition
@@ -38,16 +38,42 @@
                 <div id="canvasContainer">
                     <canvas id="threeCanvas"></canvas>
 
-                    <!-- Minimap Radar -->
-                    <div id="minimapContainer">
-                        <canvas id="minimapCanvas"></canvas>
+                    <!-- HUD Status Atas (Dikelompokkan agar tidak menumpuk dengan Minimap) -->
+                    <div class="hud-top">
+                        <div class="hud-stats">
+                            <div class="hud-card text-info">
+                                <i class="bi bi-shield-fill text-info"></i> Lvl <span id="hudLevel">1</span> (<span id="hudLocationName">Hutan Tropis</span>)
+                            </div>
+                            <div class="hud-card text-danger">
+                                <i class="bi bi-heart-fill text-danger"></i> HP <span id="hudHp">100/100</span>
+                            </div>
+                            <div class="hud-card text-warning">
+                                <i class="bi bi-coin text-warning"></i> <span id="hudGold">350</span>
+                            </div>
+                            <div class="hud-card text-success" id="vehicleStatusBadge">
+                                <i class="bi bi-person-walking text-success"></i> Jalan Kaki
+                            </div>
+                            <div class="hud-card text-light">
+                                🔫 <span id="hudWeapon" class="text-warning">Pistol Standard</span>
+                            </div>
+                        </div>
+
+                        <div class="hud-actions">
+                            <button class="hud-card btn btn-warning text-dark fw-bold border-0 px-3" onclick="openLevelSelect()">
+                                <i class="bi bi-list-nested me-1"></i> Level / Lokasi
+                            </button>
+                            <!-- Minimap Radar di slot kanan atas sejajar HUD -->
+                            <div id="minimapContainer" title="Radar Minimap">
+                                <canvas id="minimapCanvas"></canvas>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Modal Pemilihan Karakter Awal -->
                     <div id="genderModal" class="modal-overlay">
                         <h2 class="fw-bold text-info mb-2"><i class="bi bi-person-bounding-box me-2"></i>Pilih Pahlawan Anda</h2>
                         <p class="text-secondary small mb-4">Pilih karakter 3D padat & solid untuk mulai menjelajah:</p>
-                        <div class="d-flex gap-4">
+                        <div class="d-flex gap-4 flex-wrap justify-content-center">
                             <button class="btn btn-outline-info btn-lg px-4 py-3 text-center" onclick="selectGender('male')">
                                 <div class="fs-1">👦</div>
                                 <div class="fw-bold mt-2">Laki-Laki</div>
@@ -65,7 +91,7 @@
                     <div id="levelSelectModal" class="modal-overlay" style="display: none;">
                         <h2 class="fw-bold text-warning mb-2"><i class="bi bi-map-fill me-2"></i>Pilih Level & Lokasi Arena</h2>
                         <p class="text-secondary small mb-4">Setiap level memiliki tingkat kesulitan, musuh, dan lokasi lingkungan yang unik:</p>
-                        <div class="d-flex gap-3 flex-wrap justify-content-center px-4" style="max-width: 950px; max-height: 450px; overflow-y: auto;" id="levelContainer">
+                        <div class="d-flex gap-3 flex-wrap justify-content-center px-3" style="max-width: 950px; max-height: 65vh; overflow-y: auto;" id="levelContainer">
                             <!-- Tombol 8 Level akan di-generate via JS -->
                         </div>
                     </div>
@@ -74,63 +100,49 @@
                     <div id="buildModal" class="modal-overlay" style="display: none;">
                         <h3 class="fw-bold text-warning mb-2" id="modalTitle">Pilih Katalog</h3>
                         <p class="text-secondary small mb-3">Objek akan dibangun di depan lokasi Anda saat ini:</p>
-                        <div class="d-flex gap-3 flex-wrap justify-content-center px-4" id="buildOptionsContainer" style="max-width: 800px; max-height: 420px; overflow-y: auto;">
+                        <div class="d-flex gap-3 flex-wrap justify-content-center px-3" id="buildOptionsContainer" style="max-width: 800px; max-height: 60vh; overflow-y: auto;">
                         </div>
                         <button class="btn btn-outline-secondary mt-3 rounded-pill px-4" onclick="closeBuildModal()">Tutup / Batal</button>
                     </div>
 
                     <!-- Layar Game Over -->
                     <div id="gameOverScreen" class="game-over-screen">
-                        <h1 class="fw-bold text-white mb-2" style="font-size: 3.5rem;"><i class="bi bi-skull me-2"></i>GAME OVER</h1>
-                        <p class="text-light fs-5 mb-4">Karakter Anda gugur dalam pertempuran!</p>
+                        <h1 class="fw-bold text-white mb-2" style="font-size: clamp(2rem, 6vw, 3.5rem);"><i class="bi bi-skull me-2"></i>GAME OVER</h1>
+                        <p class="text-light fs-5 mb-4 text-center px-3">Karakter Anda gugur dalam pertempuran!</p>
                         <button class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-danger shadow" onclick="restartGame()">
                             <i class="bi bi-arrow-counterclockwise me-2"></i>Coba Lagi / Respawn
                         </button>
                     </div>
 
-                    <!-- HUD Status Atas -->
-                    <div class="hud-top">
-                        <div class="d-flex gap-2 flex-wrap">
-                            <div class="hud-card text-info">
-                                <i class="bi bi-shield-fill text-info"></i> Level <span id="hudLevel">1</span> (<span id="hudLocationName">Hutan Tropis</span>)
-                            </div>
-                            <div class="hud-card text-danger">
-                                <i class="bi bi-heart-fill text-danger"></i> HP <span id="hudHp">100/100</span>
-                            </div>
-                            <div class="hud-card text-warning">
-                                <i class="bi bi-coin text-warning"></i> <span id="hudGold">350</span> Gold
-                            </div>
-                            <div class="hud-card text-success" id="vehicleStatusBadge">
-                                <i class="bi bi-person-walking text-success"></i> Moda: Jalan Kaki
-                            </div>
-                            <div class="hud-card text-light">
-                                🔫 Senjata: <span id="hudWeapon" class="text-warning">Pistol Standard</span>
-                            </div>
+                    <!-- Kontrol Sentuh Mobile (Android & iOS) -->
+                    <div id="mobileControls" class="mobile-controls" aria-label="Kontrol Mobile">
+                        <div id="joystickZone" class="joystick-zone">
+                            <div id="joystickStick" class="joystick-stick"></div>
                         </div>
-
-                        <div class="d-flex gap-2">
-                            <button class="hud-card btn btn-warning text-dark fw-bold border-0 px-3" onclick="openLevelSelect()">
-                                <i class="bi bi-list-nested me-1"></i> Pilih Level / Lokasi
-                            </button>
+                        <div class="mobile-actions">
+                            <button type="button" class="btn btn-info mobile-btn" id="btnVehicle" title="Naik/Turun Kendaraan">E</button>
+                            <button type="button" class="btn btn-secondary mobile-btn" id="btnAscend" title="Terbang/Naik">▲</button>
+                            <button type="button" class="btn btn-secondary mobile-btn" id="btnDescend" title="Turun">▼</button>
+                            <button type="button" class="btn btn-danger mobile-btn" id="btnFire" title="Tembak">🔫</button>
                         </div>
                     </div>
 
                     <!-- Floating Toolbar Pembangunan & Kontrol -->
                     <div class="build-toolbar">
                         <button class="btn btn-sm btn-info rounded-pill px-3 fw-bold" onclick="interactVehicle()">
-                            🚗/✈️/🛶 NAIK/TURUN (E)
+                            🚗/✈️ (E)
                         </button>
                         <button class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="openBuildMenu('house')">
-                            🏠 Rumah & Benteng
+                            🏠 Rumah
                         </button>
                         <button class="btn btn-sm btn-outline-light rounded-pill px-3 fw-bold" onclick="openBuildMenu('farm')">
-                            🌾 Sawah & Kebun
+                            🌾 Kebun
                         </button>
                         <button class="btn btn-sm btn-warning rounded-pill px-3 fw-bold" onclick="openBuildMenu('weapon')">
-                            🛒 Toko Senjata
+                            🛒 Senjata
                         </button>
-                        <button class="btn btn-sm btn-danger rounded-pill px-3 fw-bold ms-2" onclick="shootBullet()">
-                            🔫 TEMBAK (Enter)
+                        <button class="btn btn-sm btn-danger rounded-pill px-3 fw-bold" onclick="shootBullet()">
+                            🔫 Tembak
                         </button>
                     </div>
 
@@ -140,12 +152,15 @@
                     </div>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-center mt-2 px-2 text-secondary small">
-                    <div>
-                        <i class="bi bi-keyboard me-1"></i> <strong>KONTROL:</strong> <span class="control-key">W,A,S,D</span> Gerak | <span class="control-key">SPACEBAR</span> Lompat/Terbang | <span class="control-key">ENTER</span> Tembak | <span class="control-key">E</span> Naik/Turun Kendaraan
+                <div class="d-flex justify-content-between align-items-center mt-2 px-2 text-secondary small flex-wrap gap-2">
+                    <div class="d-none d-md-block">
+                        <i class="bi bi-keyboard me-1"></i> <strong>KONTROL:</strong> <span class="control-key">W,A,S,D</span> Gerak | <span class="control-key">SPACEBAR</span> Terbang | <span class="control-key">SHIFT</span> Turun | <span class="control-key">ENTER</span> Tembak | <span class="control-key">E</span> Naik/Turun
+                    </div>
+                    <div class="d-md-none">
+                        <i class="bi bi-phone me-1"></i> <strong>MOBILE:</strong> Analog Kiri Gerak | ▲/▼ Ketinggian | E Kendaraan | 🔫 Tembak
                     </div>
                     <div>
-                        <span class="text-info"><i class="bi bi-geo-alt-fill me-1"></i>Koordinat: X: <span id="posX">0</span>, Z: <span id="posZ">0</span></span>
+                        <span class="text-info"><i class="bi bi-geo-alt-fill me-1"></i>X: <span id="posX">0</span>, Z: <span id="posZ">0</span></span>
                     </div>
                 </div>
             </div>
