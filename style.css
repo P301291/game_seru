@@ -42,7 +42,7 @@ html, body {
     gap: 6px;
     z-index: 25;
     pointer-events: none;
-    width: min(52vw, 520px);
+    width: min(56vw, 560px);
 }
 
 .level-title-pill {
@@ -110,6 +110,25 @@ html, body {
     white-space: nowrap;
 }
 .btn-skip:active { transform: translateY(2px); box-shadow: 0 1px 0 #0f172a; }
+
+.btn-mission-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2.5px solid #0f172a;
+    background: linear-gradient(180deg, #f87171, #dc2626);
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.85rem;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 0 #0f172a;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.btn-mission-close:active { transform: translateY(2px); }
 
 /* --- KIRI ATAS: CHAT/LOG TRANSPARAN & KOIN --- */
 .hud-left-panel {
@@ -362,6 +381,142 @@ html, body {
 }
 .victory-screen, .game-over-screen { display: none; }
 
+.modal-card-shell {
+    background: rgba(15, 23, 42, 0.96);
+    border: 3px solid #334155;
+    border-radius: 22px;
+    padding: 20px 22px;
+    width: min(94vw, 880px);
+    max-height: 86dvh;
+    overflow-y: auto;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
+.modal-close-x {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 2.5px solid #0f172a;
+    background: linear-gradient(180deg, #fb7185, #e11d48);
+    color: #fff;
+    font-weight: 900;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #0f172a;
+}
+
+.catalog-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 10px 0;
+}
+
+.catalog-tab {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 2px solid #475569;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-weight: 800;
+    font-size: 0.82rem;
+    cursor: pointer;
+}
+.catalog-tab.active {
+    background: linear-gradient(180deg, #fbbf24, #d97706);
+    color: #0f172a;
+    border-color: #0f172a;
+}
+
+.catalog-toolbar {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.catalog-search {
+    flex: 1;
+    min-width: 200px;
+    background: #0f172a;
+    color: #fff;
+    border: 2px solid #334155;
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    outline: none;
+}
+.catalog-search:focus { border-color: #38bdf8; }
+
+.catalog-gold-pill {
+    background: rgba(245, 158, 11, 0.18);
+    border: 2px solid #f59e0b;
+    color: #fde047;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+}
+
+.catalog-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: 10px;
+    max-height: 46dvh;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.roblox-item-card {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+    border: 2.5px solid #475569;
+    border-radius: 16px;
+    padding: 12px;
+    color: #fff;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    transition: transform 0.12s, border-color 0.12s;
+}
+.roblox-item-card:hover {
+    transform: translateY(-3px);
+    border-color: #38bdf8;
+}
+.roblox-item-card.rare { border-color: #38bdf8; }
+.roblox-item-card.epic { border-color: #c084fc; }
+.roblox-item-card.legendary { border-color: #f59e0b; }
+
+.roblox-badge {
+    font-size: 0.65rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    display: inline-block;
+}
+.roblox-meta {
+    font-size: 0.74rem;
+    color: #cbd5e1;
+}
+.roblox-price {
+    font-size: 0.84rem;
+    font-weight: 900;
+    color: #fde047;
+}
+
 .game-modal-title {
     color: #fff;
     font-weight: 900;
@@ -474,6 +629,7 @@ html, body {
     .mission-step { font-size: 0.58rem; }
     .mission-desc { font-size: 0.72rem; }
     .btn-skip { padding: 3px 9px; font-size: 0.65rem; }
+    .btn-mission-close { width: 24px; height: 24px; font-size: 0.72rem; }
 
     .hud-left-panel {
         top: calc(6px + env(safe-area-inset-top));

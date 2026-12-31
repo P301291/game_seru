@@ -124,6 +124,8 @@ const dynamicEnvironment = [];
 const activeParticles = [];
 let victoryAutoTimer = null;
 let victoryCountdownInterval = null;
+let activeCatalogTab = 'weapon';
+let bonusMoveSpeed = 0;
 
 function getTerrainHeight(x, z) {
     if (Math.abs(x) < 18 || Math.abs(z) < 18) return 0;
@@ -548,48 +550,150 @@ function advanceToNextLevel() {
     selectLevel(nextLevel);
 }
 
-// 5. TOKO & PEMBANGUNAN
-function openBuildMenu(category) {
+// 5. TOKO & PEMBANGUNAN ALA ROBLOX + CLOSE BANNER MISI
+const ROBLOX_CATALOG = {
+    weapon: [
+        { id: 'pistol', name: 'Pistol Standard', tier: 'Common', icon: '🔫', cost: 0, dmg: 30, type: 'bullet', desc: 'Akurat & ringan untuk pemula.' },
+        { id: 'smg', name: 'Neon SMG', tier: 'Rare', icon: '⚡', cost: 110, dmg: 45, type: 'bullet', desc: 'Tembakan cepat gaya arcade.' },
+        { id: 'shotgun', name: 'Shotgun Sebar', tier: 'Rare', icon: '💥', cost: 140, dmg: 42, type: 'shotgun', desc: '3 proyektil menyebar jarak dekat.' },
+        { id: 'grenade', name: 'Bom Granat', tier: 'Epic', icon: '💣', cost: 300, dmg: 180, type: 'bomb', desc: 'Ledakan area luas ke musuh sekitar.' },
+        { id: 'plasma', name: 'Plasma Blaster', tier: 'Legendary', icon: '🔮', cost: 520, dmg: 115, type: 'shotgun', desc: 'Energi tinggi + sebaran 3 arah.' }
+    ],
+    shop: [
+        { id: 'medkit', name: 'Medkit Instan', tier: 'Common', icon: '🩺', cost: 45, heal: 45, desc: 'Pulihkan +45 HP langsung.' },
+        { id: 'maxhp', name: 'Heart Booster', tier: 'Rare', icon: '❤️', cost: 160, maxHpBonus: 25, desc: 'Tambah Max HP +25 & heal penuh.' },
+        { id: 'speed_boost', name: 'Hyper Sneakers', tier: 'Epic', icon: '👟', cost: 220, speedBonus: 0.14, desc: 'Kecepatan lari naik permanen.' },
+        { id: 'shiba_treat', name: 'Shiba Treat', tier: 'Legendary', icon: '🦴', cost: 120, petHeal: true, desc: 'Panggil Shiba & pulihkan +30 HP.' }
+    ],
+    house: [
+        { id: 'house_classic', name: 'Cottage Kayu', tier: 'Common', icon: '🏡', cost: 60, desc: 'Rumah klasik beratap merah.' },
+        { id: 'house_modern', name: 'Villa Modern', tier: 'Rare', icon: '🏢', cost: 150, desc: 'Hunian putih minimalis 3D.' },
+        { id: 'fort_stone', name: 'Benteng Batu', tier: 'Epic', icon: '🏰', cost: 200, desc: 'Dinding pertahanan arena.' },
+        { id: 'cyber_tower', name: 'Cyber Spire', tier: 'Legendary', icon: '🗼', cost: 360, desc: 'Menara neon futuristik.' }
+    ],
+    farm: [
+        { id: 'farm_padi', name: 'Sawah Padi', tier: 'Common', icon: '🌾', cost: 30, desc: 'Petak sawah hijau subur.' },
+        { id: 'farm_apple', name: 'Kebun Apel', tier: 'Rare', icon: '🍎', cost: 50, desc: 'Pohon buah merah di taman.' },
+        { id: 'greenhouse', name: 'Rumah Kaca', tier: 'Epic', icon: '🌿', cost: 130, desc: 'Kubah tanaman eksotis.' },
+        { id: 'solar_garden', name: 'Taman Surya', tier: 'Legendary', icon: '☀️', cost: 240, desc: 'Taman kristal bercahaya.' }
+    ]
+};
+
+function toggleMissionBanner(show) {
+    const banner = document.getElementById('missionBanner');
+    const btnShow = document.getElementById('btnShowMission');
+    if (banner) banner.style.display = show ? 'flex' : 'none';
+    if (btnShow) btnShow.style.display = show ? 'none' : 'flex';
+}
+
+function switchCatalogTab(tab) {
+    activeCatalogTab = tab;
+    document.querySelectorAll('.catalog-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+    });
+    const titles = {
+        weapon: 'Roblox Catalog — Senjata',
+        shop: 'Roblox Shop — Gear & Potion',
+        house: 'Roblox Builder — Bangunan',
+        farm: 'Roblox Builder — Kebun & Taman'
+    };
+    const titleEl = document.getElementById('modalTitle');
+    if (titleEl) titleEl.innerText = titles[tab] || 'Toko & Pembangunan';
+    renderCatalogItems();
+}
+
+function renderCatalogItems() {
+    const box = document.getElementById('buildOptionsContainer');
+    const searchEl = document.getElementById('catalogSearch');
+    const goldEl = document.getElementById('modalGold');
+    if (!box) return;
+    if (goldEl) goldEl.innerText = playerState.gold;
+
+    const q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+    const list = (ROBLOX_CATALOG[activeCatalogTab] || []).filter(item =>
+        !q || item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q)
+    );
+
+    if (!list.length) {
+        box.innerHTML = '<div class="text-white-50 small py-4">Item tidak ditemukan.</div>';
+        return;
+    }
+
+    box.innerHTML = list.map(item => {
+        const tierClass = item.tier.toLowerCase();
+        const statText = item.dmg
+            ? `DMG ${item.dmg}`
+            : (item.heal ? `+${item.heal} HP` : (item.maxHpBonus ? `+${item.maxHpBonus} Max HP` : (item.speedBonus ? 'Speed +' : '3D Prop')));
+        return `
+            <button type="button" class="roblox-item-card ${tierClass}" onclick="handleCatalogAction('${activeCatalogTab}', '${item.id}')">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fs-4">${item.icon}</span>
+                        <span class="roblox-badge">${item.tier}</span>
+                    </div>
+                    <div class="fw-bold">${item.name}</div>
+                    <div class="roblox-meta">${item.desc}</div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary">
+                    <span class="roblox-meta">${statText}</span>
+                    <span class="roblox-price">${item.cost === 0 ? 'GRATIS' : item.cost + ' Gold'}</span>
+                </div>
+            </button>
+        `;
+    }).join('');
+}
+
+function handleCatalogAction(tab, id) {
+    const item = (ROBLOX_CATALOG[tab] || []).find(i => i.id === id);
+    if (!item) return;
+    if (playerState.gold < item.cost) {
+        showToast('Gold tidak cukup!');
+        return;
+    }
+    playerState.gold -= item.cost;
+
+    if (tab === 'weapon') {
+        playerState.currentWeapon = item.name;
+        playerState.weaponDmg = item.dmg;
+        playerState.weaponType = item.type;
+        document.getElementById('hudWeapon').innerText = item.name.split(' ')[0];
+        showToast(`Equip ${item.name}!`);
+    } else if (tab === 'shop') {
+        if (item.heal) playerState.hp = Math.min(playerState.maxHp, playerState.hp + item.heal);
+        if (item.maxHpBonus) {
+            playerState.maxHp += item.maxHpBonus;
+            playerState.hp = playerState.maxHp;
+        }
+        if (item.speedBonus) bonusMoveSpeed += item.speedBonus;
+        if (item.petHeal) {
+            playerState.hp = Math.min(playerState.maxHp, playerState.hp + 30);
+            callPet();
+        }
+        playSound('heal');
+        showToast(`Memakai ${item.name}!`);
+    } else if (tab === 'house' || tab === 'farm') {
+        buildSelectedObject(item.id, 0);
+    }
+
+    updateHUD();
+    renderCatalogItems();
+    appendGameLog(`Membeli ${item.name} (${item.cost} Gold).`);
+}
+
+function openBuildMenu(category = 'weapon') {
     resetJoystick();
     playerState.isPaused = true;
-    const modal = document.getElementById('buildModal');
-    const title = document.getElementById('modalTitle');
-    const box = document.getElementById('buildOptionsContainer');
-    box.innerHTML = '';
-
-    if (category === 'house') {
-        title.innerText = "Bangun Rumah & Benteng";
-        [
-            { name: "Cottage Kayu", cost: 60, type: "house_classic" },
-            { name: "Villa Modern", cost: 150, type: "house_modern" },
-            { name: "Benteng Batu", cost: 200, type: "fort_stone" }
-        ].forEach(o => {
-            box.innerHTML += `<button class="btn btn-outline-info p-3 text-white border-2 m-1" style="width:200px" onclick="buildSelectedObject('${o.type}', ${o.cost})">
-                <div class="fw-bold">${o.name}</div><small class="text-warning">${o.cost} Gold</small></button>`;
-        });
-    } else if (category === 'farm') {
-        title.innerText = "Bangun Kebun & Taman";
-        [
-            { name: "Sawah Padi", cost: 30, type: "farm_padi" },
-            { name: "Kebun Apel", cost: 50, type: "farm_apple" }
-        ].forEach(o => {
-            box.innerHTML += `<button class="btn btn-outline-success p-3 text-white border-2 m-1" style="width:200px" onclick="buildSelectedObject('${o.type}', ${o.cost})">
-                <div class="fw-bold">${o.name}</div><small class="text-warning">${o.cost} Gold</small></button>`;
-        });
-    } else {
-        title.innerText = "Toko Senjata";
-        [
-            { name: "Pistol Standard", cost: 0, dmg: 30, type: "bullet" },
-            { name: "Shotgun Sebar", cost: 140, dmg: 70, type: "shotgun" },
-            { name: "Bom Granat", cost: 300, dmg: 180, type: "bomb" }
-        ].forEach(item => {
-            box.innerHTML += `<button class="btn btn-outline-warning p-3 text-white border-2 m-1" style="width:200px" onclick="buyWeapon('${item.name}', ${item.cost}, ${item.dmg}, '${item.type}')">
-                <div class="fw-bold">${item.name}</div><small class="text-danger">DMG ${item.dmg}</small> | <small class="text-warning">${item.cost} Gold</small></button>`;
-        });
-    }
-    modal.style.display = 'flex';
+    const searchEl = document.getElementById('catalogSearch');
+    if (searchEl) searchEl.value = '';
+    document.getElementById('buildModal').style.display = 'flex';
+    switchCatalogTab(category);
 }
-function closeBuildModal() { document.getElementById('buildModal').style.display = 'none'; playerState.isPaused = false; }
+
+function closeBuildModal() {
+    document.getElementById('buildModal').style.display = 'none';
+    playerState.isPaused = false;
+}
+
 function toggleSqlModal() {
     resetJoystick();
     const m = document.getElementById('sqlModal');
@@ -607,7 +711,7 @@ function buyWeapon(name, cost, dmg, type) {
 
 function buildSelectedObject(type, cost) {
     if (playerState.gold < cost) { showToast("Gold tidak cukup!"); closeBuildModal(); return; }
-    playerState.gold -= cost; updateHUD(); closeBuildModal();
+    playerState.gold -= cost; updateHUD();
     let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
     let pos = playerGroup.position.clone().add(forward.multiplyScalar(6.0));
     pos.y = getTerrainHeight(pos.x, pos.z);
@@ -620,8 +724,20 @@ function buildSelectedObject(type, cost) {
     } else if (type === 'house_modern') {
         const w = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 5), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
         w.position.y = 1.75; w.castShadow = true; obj.add(w);
+    } else if (type === 'fort_stone') {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x64748b }));
+        wall.position.y = 1.6; wall.castShadow = true; obj.add(wall);
+    } else if (type === 'cyber_tower') {
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 11, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x1d4ed8, emissiveIntensity: 0.35 }));
+        spire.position.y = 5.5; spire.castShadow = true; obj.add(spire);
+    } else if (type === 'greenhouse') {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 10), new THREE.MeshStandardMaterial({ color: 0x34d399, transparent: true, opacity: 0.55 }));
+        dome.position.y = 2.2; obj.add(dome);
+    } else if (type === 'solar_garden') {
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.4 }));
+        crystal.position.y = 2.6; obj.add(crystal);
     } else {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+        const s = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 5), new THREE.MeshStandardMaterial({ color: type === 'farm_apple' ? 0x22c55e : 0x16a34a }));
         s.position.y = 0.15; obj.add(s);
     }
     obj.position.copy(pos); scene.add(obj); dynamicEnvironment.push(obj);
@@ -796,12 +912,22 @@ function interactVehicle() {
 
 function shootBullet() {
     if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
-    let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
-    let startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
+    const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     playSound(playerState.weaponType === 'bomb' ? 'bomb' : 'shoot');
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
-    b.position.copy(startPos); b.userData = { dir: forward, life: 60, damage: playerState.weaponDmg };
-    scene.add(b); bullets.push(b);
+
+    const angles = playerState.weaponType === 'shotgun' ? [-0.18, 0, 0.18] : [0];
+    angles.forEach(ang => {
+        const dir = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+        const b = new THREE.Mesh(
+            new THREE.SphereGeometry(playerState.weaponType === 'bomb' ? 0.55 : 0.32, 8, 8),
+            new THREE.MeshBasicMaterial({ color: playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047 })
+        );
+        b.position.copy(startPos);
+        b.userData = { dir, life: 60, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
+        scene.add(b);
+        bullets.push(b);
+    });
 }
 
 // 7. RESIZE & GAME LOOP
@@ -828,7 +954,7 @@ function animate() {
     }
     if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
 
-    let speed = (playerState.mode === 'plane' ? 0.9 : 0.35) * currentLevelData.speedMultiplier;
+    let speed = ((playerState.mode === 'plane' ? 0.9 : 0.35) + (playerState.mode === 'walk' ? bonusMoveSpeed : 0)) * currentLevelData.speedMultiplier;
     const moveX = ((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + mobileInput.x) * speed;
     const moveZ = ((keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y) * speed;
 
@@ -887,13 +1013,28 @@ function animate() {
         let hit = false;
         for (let j = enemies.length - 1; j >= 0; j--) {
             if (b.position.distanceTo(enemies[j].position) < 1.8) {
-                enemies[j].userData.hp -= b.userData.damage;
-                scene.remove(b); bullets.splice(i, 1); hit = true;
-                if (enemies[j].userData.hp <= 0) {
-                    spawnExplosionEffect(enemies[j].position, 0xf97316, 12);
-                    scene.remove(enemies[j]); enemies.splice(j, 1);
-                    playerState.gold += 30; updateHUD(); checkLevelVictory();
+                if (b.userData.isBomb) {
+                    spawnExplosionEffect(b.position, 0xf97316, 22);
+                    playSound('explosion');
+                    for (let k = enemies.length - 1; k >= 0; k--) {
+                        if (enemies[k].position.distanceTo(b.position) < 11) {
+                            enemies[k].userData.hp -= b.userData.damage;
+                            if (enemies[k].userData.hp <= 0) {
+                                scene.remove(enemies[k]); enemies.splice(k, 1);
+                                playerState.gold += 30;
+                            }
+                        }
+                    }
+                    updateHUD(); checkLevelVictory();
+                } else {
+                    enemies[j].userData.hp -= b.userData.damage;
+                    if (enemies[j].userData.hp <= 0) {
+                        spawnExplosionEffect(enemies[j].position, 0xf97316, 12);
+                        scene.remove(enemies[j]); enemies.splice(j, 1);
+                        playerState.gold += 30; updateHUD(); checkLevelVictory();
+                    }
                 }
+                scene.remove(b); bullets.splice(i, 1); hit = true;
                 break;
             }
         }
