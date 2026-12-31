@@ -14,41 +14,34 @@ function playSound(type) {
             osc.type = 'sawtooth';
             osc.frequency.setValueAtTime(800, audioCtx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
             osc.start(); osc.stop(audioCtx.currentTime + 0.1);
         } else if (type === 'bomb' || type === 'explosion') {
             osc.type = 'square';
             osc.frequency.setValueAtTime(120, audioCtx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.5);
-            gain.gain.setValueAtTime(0.6, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
             osc.start(); osc.stop(audioCtx.currentTime + 0.5);
-        } else if (type === 'jump') {
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(180, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(450, audioCtx.currentTime + 0.15);
-            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.15);
         } else if (type === 'heal' || type === 'win') {
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(360, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(380, audioCtx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.35);
-            gain.gain.setValueAtTime(0.32, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
             osc.start(); osc.stop(audioCtx.currentTime + 0.35);
         } else if (type === 'hit') {
             osc.type = 'square';
             osc.frequency.setValueAtTime(150, audioCtx.currentTime);
             osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.2);
-            gain.gain.setValueAtTime(0.4, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
             osc.start(); osc.stop(audioCtx.currentTime + 0.2);
         } else if (type === 'coin') {
-            osc.frequency.setValueAtTime(900, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(1500, audioCtx.currentTime + 0.12);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(920, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1520, audioCtx.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
             gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
             osc.start(); osc.stop(audioCtx.currentTime + 0.12);
         }
@@ -57,14 +50,14 @@ function playSound(type) {
 
 // 2. DATA 8 LEVEL & LOKASI ARENA
 const gameLevels = [
-    { level: 1, name: "Hutan Tropis Asri", difficulty: "Sangat Mudah", color: 0x48bb78, fogColor: 0x38bdf8, enemies: 6, speedMultiplier: 1.0 },
-    { level: 2, name: "Padang Rumput Luas", difficulty: "Mudah", color: 0x34d399, fogColor: 0x7dd3fc, enemies: 9, speedMultiplier: 1.1 },
-    { level: 3, name: "Pegunungan Salju Es", difficulty: "Sedang", color: 0xe2e8f0, fogColor: 0x94a3b8, enemies: 13, speedMultiplier: 1.2 },
-    { level: 4, name: "Gurun Pasir Tandus", difficulty: "Menengah", color: 0xfbbf24, fogColor: 0xfde68a, enemies: 16, speedMultiplier: 1.3 },
-    { level: 5, name: "Rawa Berkabut Misterius", difficulty: "Sulit", color: 0x334155, fogColor: 0x475569, enemies: 20, speedMultiplier: 1.4 },
-    { level: 6, name: "Pulau Vulkanik Lava", difficulty: "Sangat Sulit", color: 0x991b1b, fogColor: 0xef4444, enemies: 24, speedMultiplier: 1.5 },
-    { level: 7, name: "Kota Cyber Masa Depan", difficulty: "Ekstrem", color: 0x1e1b4b, fogColor: 0x818cf8, enemies: 28, speedMultiplier: 1.6 },
-    { level: 8, name: "Dimensi Akhir (Boss World)", difficulty: "Master / Boss", color: 0x581c87, fogColor: 0xc084fc, enemies: 36, speedMultiplier: 1.8 }
+    { level: 1, name: "PARK 1", fullName: "Taman Kota Cerah", difficulty: "Sangat Mudah", color: 0x4ade80, fogColor: 0xbae6fd, enemies: 6, speedMultiplier: 1.0 },
+    { level: 2, name: "PARK 2", fullName: "Padang Rumput Luas", difficulty: "Mudah", color: 0x34d399, fogColor: 0x7dd3fc, enemies: 9, speedMultiplier: 1.1 },
+    { level: 3, name: "SNOW 3", fullName: "Pegunungan Salju Es", difficulty: "Sedang", color: 0xe2e8f0, fogColor: 0xcbd5e1, enemies: 13, speedMultiplier: 1.2 },
+    { level: 4, name: "DESERT 4", fullName: "Gurun Pasir Tandus", difficulty: "Menengah", color: 0xfbbf24, fogColor: 0xfde68a, enemies: 16, speedMultiplier: 1.3 },
+    { level: 5, name: "SWAMP 5", fullName: "Rawa Berkabut", difficulty: "Sulit", color: 0x475569, fogColor: 0x64748b, enemies: 20, speedMultiplier: 1.4 },
+    { level: 6, name: "VOLCANO 6", fullName: "Pulau Vulkanik Lava", difficulty: "Sangat Sulit", color: 0x991b1b, fogColor: 0xf87171, enemies: 24, speedMultiplier: 1.5 },
+    { level: 7, name: "CYBER 7", fullName: "Kota Cyber Masa Depan", difficulty: "Ekstrem", color: 0x1e1b4b, fogColor: 0x818cf8, enemies: 28, speedMultiplier: 1.6 },
+    { level: 8, name: "BOSS 8", fullName: "Dimensi Akhir", difficulty: "Master / Boss", color: 0x581c87, fogColor: 0xc084fc, enemies: 36, speedMultiplier: 1.8 }
 ];
 
 let currentLevelData = gameLevels[0];
@@ -75,13 +68,13 @@ const canvas = document.getElementById('threeCanvas');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(currentLevelData.fogColor);
-scene.fog = new THREE.FogExp2(currentLevelData.fogColor, 0.002);
+scene.fog = new THREE.FogExp2(currentLevelData.fogColor, 0.0022);
 
 const camera = new THREE.PerspectiveCamera(
-    60,
+    55,
     Math.max(container.clientWidth, 320) / Math.max(container.clientHeight, 320),
     0.1,
-    2500
+    2000
 );
 
 const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
@@ -89,22 +82,19 @@ renderer.setSize(Math.max(container.clientWidth, 320), Math.max(container.client
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
-scene.add(ambientLight);
-
-const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.65);
+const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x365314, 0.85);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfffaed, 1.15);
-dirLight.position.set(140, 210, 100);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
+dirLight.position.set(100, 180, 90);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
 dirLight.shadow.mapSize.height = 2048;
 dirLight.shadow.camera.near = 10;
-dirLight.shadow.camera.far = 520;
-const shadowExtent = 110;
+dirLight.shadow.camera.far = 450;
+const shadowExtent = 95;
 dirLight.shadow.camera.left = -shadowExtent;
 dirLight.shadow.camera.right = shadowExtent;
 dirLight.shadow.camera.top = shadowExtent;
@@ -125,9 +115,7 @@ let playerState = {
     activeVehicle: null,
     isGameOver: false,
     isVictory: false,
-    isPaused: true, // Tahan sampai karakter dipilih
-    velocityY: 0,
-    isGrounded: true
+    isPaused: true
 };
 
 const collisionBoxes = [];
@@ -138,66 +126,56 @@ let victoryAutoTimer = null;
 let victoryCountdownInterval = null;
 
 function getTerrainHeight(x, z) {
-    return Math.sin(x * 0.04) * Math.cos(z * 0.04) * (currentLevelData.level * 1.8);
+    // Jaga area jalan utama taman lebih rata
+    if (Math.abs(x) < 18 || Math.abs(z) < 18) return 0;
+    return Math.sin(x * 0.035) * Math.cos(z * 0.035) * (currentLevelData.level * 1.1);
 }
 
-function createProceduralTerrainTexture(levelObj) {
+function createProceduralGrassTexture(levelObj) {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-
     ctx.fillStyle = '#' + levelObj.color.toString(16).padStart(6, '0');
     ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 1800; i++) {
-        const x = Math.random() * 256;
-        const y = Math.random() * 256;
-        const r = 1 + Math.random() * 3.5;
-        ctx.fillStyle = levelObj.level === 6
-            ? (Math.random() > 0.85 ? 'rgba(251, 146, 60, 0.48)' : 'rgba(15, 23, 42, 0.25)')
-            : (Math.random() > 0.5 ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.12)');
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fill();
+    for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256, y = Math.random() * 256;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(20,83,45,0.12)';
+        ctx.fillRect(x, y, 2, 4 + Math.random() * 4);
     }
-
-    if (levelObj.level === 7) {
-        ctx.strokeStyle = 'rgba(129, 140, 248, 0.35)';
-        ctx.lineWidth = 1;
-        for (let g = 0; g <= 256; g += 32) {
-            ctx.beginPath(); ctx.moveTo(g, 0); ctx.lineTo(g, 256); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(0, g); ctx.lineTo(256, g); ctx.stroke();
-        }
-    }
-
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(28, 28);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(32, 32);
+    return tex;
+}
+
+function createDirtPathTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#9a3412';
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (let i = 0; i < 2200; i++) {
+        const x = Math.random() * 256, y = Math.random() * 256;
+        const r = 1 + Math.random() * 3.5;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(180,83,9,0.45)' : 'rgba(67,20,7,0.3)';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 24);
     return tex;
 }
 
 function spawnExplosionEffect(pos, color = 0xf97316, count = 14) {
-    const ring = new THREE.Mesh(
-        new THREE.SphereGeometry(4.2, 18, 18),
-        new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.72 })
-    );
-    ring.position.copy(pos);
-    scene.add(ring);
-    setTimeout(() => scene.remove(ring), 240);
-
     for (let i = 0; i < count; i++) {
         const p = new THREE.Mesh(
             new THREE.BoxGeometry(0.35, 0.35, 0.35),
             new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfde047 : color })
         );
         p.position.copy(pos);
-        const vel = new THREE.Vector3(
-            (Math.random() - 0.5) * 0.85,
-            Math.random() * 0.65 + 0.15,
-            (Math.random() - 0.5) * 0.85
-        );
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 0.85, Math.random() * 0.65 + 0.15, (Math.random() - 0.5) * 0.85);
         scene.add(p);
         activeParticles.push({ mesh: p, vel, life: 28 });
     }
@@ -205,45 +183,89 @@ function spawnExplosionEffect(pos, color = 0xf97316, count = 14) {
 
 function appendGameLog(msg, sql = '') {
     const logEl = document.getElementById('gameLog');
-    if (logEl) logEl.innerHTML += `<br>[Level ${currentLevelData.level}] ${msg}`;
+    if (logEl) {
+        logEl.innerHTML += `<div>[${currentLevelData.name}] ${msg}</div>`;
+        logEl.scrollTop = logEl.scrollHeight;
+    }
     const sqlEl = document.getElementById('sqlLog');
     if (sqlEl && sql) sqlEl.innerHTML += `<br>${sql}`;
 }
 
-// FUNGSI MULTI-VEGETASI LENGKAP
-function createVariedFlora(x, z, lvl) {
-    let floraType = Math.floor(Math.random() * 4);
-    const floraGroup = new THREE.Group();
+// --- PROPERTI TAMAN (AIR MANCUR, LAMPU, BANGKU, PANAH ARAH) ---
+function buildParkProps() {
+    const dirtTex = createDirtPathTexture();
+    const pathMat = new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.92 });
 
-    if (floraType === 0) {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 3.0, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 }));
-        trunk.position.y = 1.5; trunk.castShadow = true; floraGroup.add(trunk);
-        const foliage1 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 7), new THREE.MeshStandardMaterial({ color: lvl === 3 ? 0xf8fafc : 0x166534, roughness: 0.85, flatShading: true }));
-        foliage1.position.y = 3.5; foliage1.castShadow = true; floraGroup.add(foliage1);
-    } else if (floraType === 1) {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 2.2, 6), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
-        trunk.position.y = 1.1; trunk.castShadow = true; floraGroup.add(trunk);
-        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: lvl === 6 ? 0xea580c : 0x22c55e, roughness: 0.8, flatShading: true }));
-        crown.position.y = 3.2; crown.castShadow = true; floraGroup.add(crown);
-    } else if (floraType === 2) {
-        const bush = new THREE.Mesh(new THREE.SphereGeometry(1.2, 7, 7), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }));
-        bush.position.set(0, 0.8, 0); bush.scale.set(1.4, 0.9, 1.2); bush.castShadow = true; floraGroup.add(bush);
-        const flower = new THREE.Mesh(new THREE.SphereGeometry(0.3, 5, 5), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
-        flower.position.set(0.4, 1.3, 0.3); floraGroup.add(flower);
-    } else {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 4.0, 6), new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.9 }));
-        trunk.position.y = 2.0; trunk.rotation.z = 0.05; trunk.castShadow = true; floraGroup.add(trunk);
-        for (let d = 0; d < 4; d++) {
-            const leaf = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.6), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 }));
-            leaf.position.y = 3.8; leaf.rotation.y = (Math.PI / 2) * d; leaf.rotation.x = 0.35;
-            floraGroup.add(leaf);
-        }
+    // Jalan setapak silang (merah kecokelatan seperti gambar)
+    const roadNS = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 180), pathMat);
+    roadNS.position.set(0, 0.04, 0); roadNS.receiveShadow = true;
+    scene.add(roadNS); dynamicEnvironment.push(roadNS);
+
+    const roadEW = new THREE.Mesh(new THREE.BoxGeometry(180, 0.08, 10), pathMat);
+    roadEW.position.set(0, 0.04, 0); roadEW.receiveShadow = true;
+    scene.add(roadEW); dynamicEnvironment.push(roadEW);
+
+    // Panah kuning bercahaya di tanah
+    for (let i = 0; i < 3; i++) {
+        const arrow = new THREE.Mesh(
+            new THREE.ConeGeometry(0.95, 1.8, 3),
+            new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        arrow.rotation.x = -Math.PI / 2;
+        arrow.position.set(0, 0.14, -5 - i * 4.5);
+        scene.add(arrow); dynamicEnvironment.push(arrow);
     }
 
-    let groundY = getTerrainHeight(x, z);
-    floraGroup.position.set(x, groundY, z);
-    floraGroup.updateMatrixWorld(true);
-    collisionBoxes.push(new THREE.Box3().setFromObject(floraGroup));
+    // Air mancur di ujung taman
+    const fountain = new THREE.Group();
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6, 1.1, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 }));
+    base.position.y = 0.55; base.castShadow = true; base.receiveShadow = true; fountain.add(base);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 0.9, 20), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.2 }));
+    water.position.y = 0.72; fountain.add(water);
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 3.8, 12), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
+    pillar.position.y = 2.0; pillar.castShadow = true; fountain.add(pillar);
+    const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 1.0, 0.7, 16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 }));
+    topBowl.position.y = 3.7; fountain.add(topBowl);
+    fountain.position.set(0, 0, -40);
+    scene.add(fountain); dynamicEnvironment.push(fountain);
+
+    // Lampu taman menyala di sisi jalan
+    const lampPositions = [[-7, -14], [7, -14], [-7, -28], [7, -28], [-16, 7], [16, 7]];
+    lampPositions.forEach(([lx, lz]) => {
+        const lamp = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 5.2, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+        pole.position.y = 2.6; pole.castShadow = true; lamp.add(pole);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.0, 0.75), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        bulb.position.y = 5.4; lamp.add(bulb);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.6, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+        cap.position.y = 6.15; cap.rotation.y = Math.PI / 4; lamp.add(cap);
+        lamp.position.set(lx, 0, lz);
+        scene.add(lamp); dynamicEnvironment.push(lamp);
+    });
+
+    // Meja piknik kayu di kiri jalan
+    const bench = new THREE.Group();
+    const topWood = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.2, 2.0), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+    topWood.position.y = 1.4; topWood.castShadow = true; bench.add(topWood);
+    const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.4, 2.4), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+    leg1.position.set(-1.3, 0.7, 0); bench.add(leg1);
+    const leg2 = leg1.clone(); leg2.position.x = 1.3; bench.add(leg2);
+    bench.position.set(-10, 0, -6);
+    scene.add(bench); dynamicEnvironment.push(bench);
+}
+
+function createVariedFlora(x, z, lvl) {
+    const floraGroup = new THREE.Group();
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 }));
+    trunk.position.y = 1.8; trunk.castShadow = true; floraGroup.add(trunk);
+
+    const leafColor = lvl === 3 ? 0xf8fafc : (lvl === 6 ? 0xea580c : 0x16a34a);
+    const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6), new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.75 }));
+    crown1.position.y = 4.2; crown1.castShadow = true; floraGroup.add(crown1);
+    const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8), new THREE.MeshStandardMaterial({ color: lvl === 3 ? 0xe2e8f0 : 0x22c55e, roughness: 0.75 }));
+    crown2.position.set(1.2, 3.6, 0.6); crown2.castShadow = true; floraGroup.add(crown2);
+
+    floraGroup.position.set(x, getTerrainHeight(x, z), z);
     return floraGroup;
 }
 
@@ -256,33 +278,29 @@ function buildEnvironmentForLevel(levelObj) {
     scene.fog.color.setHex(levelObj.fogColor);
 
     if (terrainMesh) scene.remove(terrainMesh);
-    const terrainGeo = new THREE.PlaneGeometry(550, 550, 80, 80);
+    const terrainGeo = new THREE.PlaneGeometry(460, 460, 64, 64);
     terrainGeo.rotateX(-Math.PI / 2);
 
     const posAttr = terrainGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
-        let x = posAttr.getX(i);
-        let z = posAttr.getZ(i);
-        let y = getTerrainHeight(x, z);
-        posAttr.setY(i, y);
+        posAttr.setY(i, getTerrainHeight(posAttr.getX(i), posAttr.getZ(i)));
     }
     terrainGeo.computeVertexNormals();
 
-    const terrainMat = new THREE.MeshStandardMaterial({
-        map: createProceduralTerrainTexture(levelObj),
-        roughness: 0.82,
-        metalness: levelObj.level === 7 ? 0.35 : 0.08,
-        flatShading: true
-    });
-    terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+    terrainMesh = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({
+        map: createProceduralGrassTexture(levelObj),
+        roughness: 0.88
+    }));
     terrainMesh.receiveShadow = true;
     scene.add(terrainMesh);
     dynamicEnvironment.push(terrainMesh);
 
-    for (let t = 0; t < 70; t++) {
-        let rx = (Math.random() - 0.5) * 400;
-        let rz = (Math.random() - 0.5) * 400;
-        if (Math.abs(rx) > 22 || Math.abs(rz) > 22) {
+    buildParkProps();
+
+    for (let t = 0; t < 55; t++) {
+        let rx = (Math.random() - 0.5) * 320;
+        let rz = (Math.random() - 0.5) * 320;
+        if (Math.abs(rx) > 16 && Math.abs(rz) > 16) {
             let tree = createVariedFlora(rx, rz, levelObj.level);
             scene.add(tree);
             dynamicEnvironment.push(tree);
@@ -290,75 +308,133 @@ function buildEnvironmentForLevel(levelObj) {
     }
 }
 
-// 4. MODEL KARAKTER 3D LENGKAP
+// 4. MODEL KARAKTER 3D GAYA ROBLOX/KARTUN + PET SHIBA INU
 function createCharacterMesh(gender = 'male', type = 'player') {
     const charGroup = new THREE.Group();
     const isEnemy = (type === 'enemy');
 
-    const skinMat = new THREE.MeshStandardMaterial({ color: isEnemy ? 0xb45309 : 0xffdbac, roughness: 0.6 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: isEnemy ? 0xc2410c : 0xffedd5, roughness: 0.5 });
+    const jacketColor = isEnemy ? 0x991b1b : (gender === 'male' ? 0x1e293b : 0xdb2777);
+    const jacketMat = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.45 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: isEnemy ? 0x450a0a : 0x0f172a, roughness: 0.6 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 16), skinMat);
-    head.position.y = 1.85; head.scale.set(1, 1.1, 1); head.castShadow = true; charGroup.add(head);
+    // Kepala sedikit membulat-kotak ala avatar 3D modern
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.1, 1.1), skinMat);
+    head.position.y = 2.65; head.castShadow = true; charGroup.add(head);
 
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    const lEye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-    lEye.position.set(0.25, 1.95, 0.6); charGroup.add(lEye);
-    const rEye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), eyeMat);
-    rEye.position.set(-0.25, 1.95, 0.6); charGroup.add(rEye);
-
-    let clothColor = isEnemy ? 0x991b1b : (gender === 'male' ? 0x0284c7 : 0xdb2777);
-    const clothMat = new THREE.MeshStandardMaterial({ color: clothColor, roughness: 0.5 });
-
-    if (isEnemy) {
-        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
-        hat.position.y = 2.45; charGroup.add(hat);
-    } else if (gender === 'male') {
-        const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.15, 16), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-        hat.position.y = 2.45; charGroup.add(hat);
+    // Rambut cokelat keemasan berlapis (untuk pemain pria) / pita (wanita)
+    if (!isEnemy) {
+        const hairMat = new THREE.MeshStandardMaterial({ color: gender === 'male' ? 0x92400e : 0x451a03, roughness: 0.6 });
+        const hairTop = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.45, 1.25), hairMat);
+        hairTop.position.set(0, 3.22, -0.04); hairTop.castShadow = true; charGroup.add(hairTop);
+        const hairBack = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.72, 0.35), hairMat);
+        hairBack.position.set(0, 2.75, -0.52); charGroup.add(hairBack);
+        if (gender === 'female') {
+            const bow = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.35, 0.25), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+            bow.position.set(0, 3.55, 0.25); charGroup.add(bow);
+        }
     } else {
-        const bow = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.35, 0.25), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
-        bow.position.set(0, 2.45, 0.3); charGroup.add(bow);
+        const hat = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.3), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        hat.position.y = 3.25; charGroup.add(hat);
     }
 
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.38, 1.0, 12), clothMat);
-    body.position.y = 1.05; body.castShadow = true; charGroup.add(body);
+    // Mata
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+    const lEye = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.08), eyeMat);
+    lEye.position.set(0.24, 2.68, 0.54); charGroup.add(lEye);
+    const rEye = lEye.clone(); rEye.position.x = -0.24; charGroup.add(rEye);
 
-    const legGeo = new THREE.CylinderGeometry(0.13, 0.1, 0.7, 8);
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+    // Badan / Jaket
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.45, 0.8), jacketMat);
+    torso.position.y = 1.45; torso.castShadow = true; charGroup.add(torso);
 
+    // Ransel merah kecil di punggung untuk pemain
+    if (!isEnemy) {
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.95, 0.42), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.5 }));
+        bag.position.set(0, 1.5, -0.55); bag.castShadow = true; charGroup.add(bag);
+    }
+
+    // Kaki Kiri & Kanan
     const leftLegGroup = new THREE.Group();
-    leftLegGroup.position.set(0.22, 0.7, 0); leftLegGroup.name = "leftLegGroup";
-    const leftLegMesh = new THREE.Mesh(legGeo, legMat); leftLegMesh.position.y = -0.35; leftLegMesh.castShadow = true;
-    leftLegGroup.add(leftLegMesh); charGroup.add(leftLegGroup);
+    leftLegGroup.position.set(0.36, 0.8, 0); leftLegGroup.name = "leftLegGroup";
+    const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.65), pantsMat);
+    lLeg.position.y = -0.35; lLeg.castShadow = true; leftLegGroup.add(lLeg);
+    const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.22, 0.74), shoeMat);
+    lShoe.position.set(0, -0.75, 0.05); leftLegGroup.add(lShoe);
+    charGroup.add(leftLegGroup);
 
     const rightLegGroup = new THREE.Group();
-    rightLegGroup.position.set(-0.22, 0.7, 0); rightLegGroup.name = "rightLegGroup";
-    const rightLegMesh = new THREE.Mesh(legGeo, legMat); rightLegMesh.position.y = -0.35; rightLegMesh.castShadow = true;
-    rightLegGroup.add(rightLegMesh); charGroup.add(rightLegGroup);
+    rightLegGroup.position.set(-0.36, 0.8, 0); rightLegGroup.name = "rightLegGroup";
+    const rLeg = lLeg.clone(); rightLegGroup.add(rLeg);
+    const rShoe = lShoe.clone(); rightLegGroup.add(rShoe);
+    charGroup.add(rightLegGroup);
 
+    // Lengan Kiri & Kanan
     const leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(0.52, 1.45, 0); leftArmGroup.name = "leftArmGroup";
-    const sleeveLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.5, 8), clothMat);
-    sleeveLeft.position.y = -0.25; sleeveLeft.castShadow = true; leftArmGroup.add(sleeveLeft);
+    leftArmGroup.position.set(1.02, 2.0, 0); leftArmGroup.name = "leftArmGroup";
+    const lArm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.58), jacketMat);
+    lArm.position.y = -0.45; lArm.castShadow = true; leftArmGroup.add(lArm);
+    const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.35, 0.5), skinMat);
+    lHand.position.y = -1.1; leftArmGroup.add(lHand);
     charGroup.add(leftArmGroup);
 
     const rightArmGroup = new THREE.Group();
-    rightArmGroup.position.set(-0.52, 1.45, 0); rightArmGroup.name = "rightArmGroup";
-    const sleeveRight = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.1, 0.5, 8), clothMat);
-    sleeveRight.position.y = -0.25; sleeveRight.castShadow = true; rightArmGroup.add(sleeveRight);
-
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.75), new THREE.MeshStandardMaterial({ color: isEnemy ? 0xef4444 : 0x0f172a }));
-    gun.position.set(0, -0.4, 0.28); rightArmGroup.add(gun);
+    rightArmGroup.position.set(-1.02, 2.0, 0); rightArmGroup.name = "rightArmGroup";
+    const rArm = lArm.clone(); rightArmGroup.add(rArm);
+    const rHand = lHand.clone(); rightArmGroup.add(rHand);
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.9), new THREE.MeshStandardMaterial({ color: isEnemy ? 0xef4444 : 0x334155 }));
+    gun.position.set(0, -1.0, 0.45); rightArmGroup.add(gun);
     charGroup.add(rightArmGroup);
 
     return charGroup;
 }
 
+// MODEL PET SHIBA INU 3D
+function createShibaPet() {
+    const dog = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.68, 1.25), furMat);
+    body.position.y = 0.65; body.castShadow = true; dog.add(body);
+
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.7, 0.72), furMat);
+    head.position.set(0, 1.15, 0.6); head.castShadow = true; dog.add(head);
+
+    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.28), whiteMat);
+    snout.position.set(0, 1.02, 1.0); dog.add(snout);
+
+    const earL = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.35, 4), furMat);
+    earL.position.set(0.24, 1.62, 0.55); dog.add(earL);
+    const earR = earL.clone(); earR.position.x = -0.24; dog.add(earR);
+
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.22), whiteMat);
+    tail.position.set(0, 1.05, -0.68); tail.rotation.x = 0.5; dog.add(tail);
+
+    const legGeo = new THREE.BoxGeometry(0.2, 0.42, 0.2);
+    [[-0.22, -0.35], [0.22, -0.35], [-0.22, 0.38], [0.22, 0.38]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(legGeo, whiteMat);
+        leg.position.set(lx, 0.21, lz); dog.add(leg);
+    });
+    return dog;
+}
+
 buildEnvironmentForLevel(currentLevelData);
 
 let playerGroup = createCharacterMesh('male', 'player');
-playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+playerGroup.position.set(0, 0, 0);
 scene.add(playerGroup);
+
+let shibaPet = createShibaPet();
+shibaPet.position.set(2.4, 0, -1.2);
+scene.add(shibaPet);
+
+function callPet() {
+    shibaPet.position.set(playerGroup.position.x + 2.2, playerGroup.position.y, playerGroup.position.z - 1.0);
+    playSound('coin');
+    showToast("Guk! Shiba Inu mendekat!");
+}
 
 // KENDARAAN
 const planes = [];
@@ -366,24 +442,19 @@ function createStandardPlane(x, z, colorMain, name) {
     const planeGroup = new THREE.Group();
     const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.65, 6.5, 12), new THREE.MeshStandardMaterial({ color: colorMain, metalness: 0.4, roughness: 0.35 }));
     fuselage.rotation.x = Math.PI / 2; fuselage.position.y = 1.2; fuselage.castShadow = true; planeGroup.add(fuselage);
-
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 1.9), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.14, 1.9), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
     wing.position.set(0, 1.45, 0); wing.castShadow = true; planeGroup.add(wing);
-
-    const prop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.06), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    const prop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
     prop.position.set(0, 1.2, 3.3); prop.name = "propeller"; planeGroup.add(prop);
 
-    let gy = getTerrainHeight(x, z);
-    planeGroup.position.set(x, gy, z);
-    planeGroup.userData = { name: name, isPlane: true };
+    planeGroup.position.set(x, getTerrainHeight(x, z), z);
+    planeGroup.userData = { name, isPlane: true };
     scene.add(planeGroup); planes.push(planeGroup);
 }
-createStandardPlane(-20, 15, 0xef4444, "Pesawat Merah-Putih");
-createStandardPlane(40, -30, 0x3b82f6, "Jet Tempur Alpha");
+createStandardPlane(-22, 16, 0xef4444, "Pesawat Merah-Putih");
+createStandardPlane(32, -24, 0x3b82f6, "Jet Tempur Alpha");
 
-const bullets = [];
-const bombs = [];
-const enemyBullets = [];
+const bullets = [], bombs = [], enemyBullets = [];
 let enemies = [];
 
 function spawnEnemiesForLevel(count) {
@@ -391,13 +462,12 @@ function spawnEnemiesForLevel(count) {
     enemies = [];
     for (let i = 0; i < count; i++) {
         let enemy = createCharacterMesh('male', 'enemy');
-        let rx = (Math.random() - 0.5) * 300;
-        let rz = (Math.random() - 0.5) * 300;
-        let gy = getTerrainHeight(rx, rz);
-        enemy.position.set(rx, gy, rz);
-        enemy.userData = { hp: 50 + (currentLevelData.level * 15), shootCooldown: Math.random() * 80 };
-        scene.add(enemy);
-        enemies.push(enemy);
+        let rx = (Math.random() - 0.5) * 180;
+        let rz = (Math.random() - 0.5) * 180;
+        if (Math.hypot(rx, rz) < 20) rx += 26;
+        enemy.position.set(rx, getTerrainHeight(rx, rz), rz);
+        enemy.userData = { hp: 50 + (currentLevelData.level * 15), shootCooldown: 50 + Math.random() * 80 };
+        scene.add(enemy); enemies.push(enemy);
     }
     updateHUD();
 }
@@ -405,90 +475,57 @@ spawnEnemiesForLevel(currentLevelData.enemies);
 
 // KOIN & KRISTAL HP
 const coins = [];
-const coinGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 12);
-const coinMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.8, roughness: 0.2 });
-
-function spawnCoins(amount = 55) {
-    coins.forEach(c => scene.remove(c));
-    coins.length = 0;
+function spawnCoins(amount = 45) {
+    coins.forEach(c => scene.remove(c)); coins.length = 0;
+    const coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.14, 14);
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.2 });
     for (let i = 0; i < amount; i++) {
         const coin = new THREE.Mesh(coinGeo, coinMat);
-        let rx = (Math.random() - 0.5) * 350;
-        let rz = (Math.random() - 0.5) * 350;
-        let gy = getTerrainHeight(rx, rz) + 0.6;
-        coin.position.set(rx, gy, rz);
+        let rx = (Math.random() - 0.5) * 180, rz = (Math.random() - 0.5) * 180;
+        coin.position.set(rx, getTerrainHeight(rx, rz) + 0.8, rz);
         coin.rotation.x = Math.PI / 2;
         scene.add(coin); coins.push(coin);
     }
 }
-spawnCoins(55);
+spawnCoins(45);
 
 const lifeCrystals = [];
-const crystalGeo = new THREE.OctahedronGeometry(0.7);
-const crystalMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, roughness: 0.2 });
-
-function spawnCrystals(amount = 25) {
-    lifeCrystals.forEach(c => scene.remove(c));
-    lifeCrystals.length = 0;
+function spawnCrystals(amount = 18) {
+    lifeCrystals.forEach(c => scene.remove(c)); lifeCrystals.length = 0;
+    const geo = new THREE.OctahedronGeometry(0.7);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, roughness: 0.2 });
     for (let i = 0; i < amount; i++) {
-        const crystal = new THREE.Mesh(crystalGeo, crystalMat);
-        let rx = (Math.random() - 0.5) * 350;
-        let rz = (Math.random() - 0.5) * 350;
-        let gy = getTerrainHeight(rx, rz) + 0.8;
-        crystal.position.set(rx, gy, rz);
+        const crystal = new THREE.Mesh(geo, mat);
+        let rx = (Math.random() - 0.5) * 180, rz = (Math.random() - 0.5) * 180;
+        crystal.position.set(rx, getTerrainHeight(rx, rz) + 1.0, rz);
         scene.add(crystal); lifeCrystals.push(crystal);
     }
 }
-spawnCrystals(25);
+spawnCrystals(18);
 
-// RADAR MINIMAP
+// MINIMAP
 const minimapCanvas = document.getElementById('minimapCanvas');
 const ctxMap = minimapCanvas ? minimapCanvas.getContext('2d') : null;
-
 function renderMinimap() {
     if (!ctxMap || !minimapCanvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = minimapCanvas.width / dpr;
-    const center = size / 2;
-    const radius = center - 4;
-    const scale = size / 380;
-
+    const size = minimapCanvas.width / dpr, center = size / 2, radius = center - 4, scale = size / 260;
     ctxMap.clearRect(0, 0, size, size);
-
     ctxMap.fillStyle = '#38bdf8';
-    ctxMap.beginPath();
-    ctxMap.arc(center, center, Math.max(3.5, size * 0.038), 0, Math.PI * 2);
-    ctxMap.fill();
-
+    ctxMap.beginPath(); ctxMap.arc(center, center, 4, 0, Math.PI * 2); ctxMap.fill();
     ctxMap.fillStyle = '#ef4444';
     enemies.forEach(e => {
         const dx = (e.position.x - playerGroup.position.x) * scale;
         const dz = (e.position.z - playerGroup.position.z) * scale;
-        if (Math.hypot(dx, dz) < radius) {
-            ctxMap.beginPath();
-            ctxMap.arc(center + dx, center + dz, Math.max(2.5, size * 0.025), 0, Math.PI * 2);
-            ctxMap.fill();
-        }
-    });
-
-    ctxMap.fillStyle = '#fbbf24';
-    planes.forEach(p => {
-        const px = (p.position.x - playerGroup.position.x) * scale;
-        const pz = (p.position.z - playerGroup.position.z) * scale;
-        if (Math.hypot(px, pz) < radius) {
-            ctxMap.beginPath();
-            ctxMap.arc(center + px, center + pz, Math.max(3, size * 0.03), 0, Math.PI * 2);
-            ctxMap.fill();
-        }
+        if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 3, 0, Math.PI * 2); ctxMap.fill(); }
     });
 }
 
 function enemyShoot(enemy) {
-    playSound('shoot');
     const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     let dir = new THREE.Vector3().subVectors(playerGroup.position, enemy.position).normalize();
-    bullet.position.copy(enemy.position).add(new THREE.Vector3(0, 1.2, 0));
-    bullet.userData = { dir: dir, life: 80 };
+    bullet.position.copy(enemy.position).add(new THREE.Vector3(0, 1.5, 0));
+    bullet.userData = { dir, life: 80 };
     scene.add(bullet); enemyBullets.push(bullet);
 }
 
@@ -500,268 +537,133 @@ function reducePlayerHp(amount) {
         document.getElementById('gameOverScreen').style.display = 'flex';
         playSound('hit');
     } else {
-        playSound('hit'); showToast("Terkena Serangan Musuh! (-" + amount + " HP)");
+        playSound('hit'); showToast(`Terkena Serangan! (-${amount} HP)`);
     }
     updateHUD();
 }
 
 function checkLevelVictory() {
-    if (playerState.isVictory || playerState.isGameOver) return;
-    if (enemies.length > 0) return;
-
-    playerState.isVictory = true;
-    playerState.isPaused = true;
-    resetJoystick();
-
+    if (playerState.isVictory || playerState.isGameOver || enemies.length > 0) return;
+    playerState.isVictory = true; playerState.isPaused = true;
     const bonus = 100 + currentLevelData.level * 50;
-    playerState.gold += bonus;
-    updateHUD();
-    playSound('win');
-
-    const hasNext = currentLevelData.level < gameLevels.length;
-    const screen = document.getElementById('victoryScreen');
-    const sub = document.getElementById('victorySubtitle');
-    const bonusEl = document.getElementById('victoryBonus');
-    const nextBtn = document.getElementById('btnNextLevel');
-    const cdEl = document.getElementById('victoryCountdown');
-
-    if (sub) {
-        sub.innerText = hasNext
-            ? `Semua musuh di Level ${currentLevelData.level} (${currentLevelData.name}) berhasil dikalahkan!`
-            : `Luar biasa! Semua musuh di Level Terakhir (${currentLevelData.name}) telah ditaklukkan!`;
-    }
-    if (bonusEl) bonusEl.innerText = `Bonus +${bonus} Gold`;
-    if (nextBtn) {
-        nextBtn.innerHTML = hasNext
-            ? '<i class="bi bi-arrow-right-circle-fill me-2"></i>Lanjut ke Level Berikutnya'
-            : '<i class="bi bi-arrow-repeat me-2"></i>Ulang dari Level 1';
-    }
-    if (screen) screen.style.display = 'flex';
-
-    appendGameLog(
-        `SELAMAT ANDA MENANG! Bonus +${bonus} Gold.`,
-        `UPDATE player_progress SET level = ${hasNext ? currentLevelData.level + 1 : 1}, gold = ${playerState.gold};`
-    );
-
-    let sisaDetik = 3;
-    if (cdEl) {
-        cdEl.innerText = hasNext
-            ? `Otomatis lanjut ke Level ${currentLevelData.level + 1} dalam ${sisaDetik} detik...`
-            : `Otomatis mengulang dari Level 1 dalam ${sisaDetik} detik...`;
-    }
-
-    clearInterval(victoryCountdownInterval);
-    clearTimeout(victoryAutoTimer);
-
-    victoryCountdownInterval = setInterval(() => {
-        sisaDetik -= 1;
-        if (cdEl && sisaDetik > 0) {
-            cdEl.innerText = hasNext
-                ? `Otomatis lanjut ke Level ${currentLevelData.level + 1} dalam ${sisaDetik} detik...`
-                : `Otomatis mengulang dari Level 1 dalam ${sisaDetik} detik...`;
-        }
-    }, 1000);
-
-    victoryAutoTimer = setTimeout(() => {
-        if (playerState.isVictory) advanceToNextLevel();
-    }, 3200);
+    playerState.gold += bonus; updateHUD(); playSound('win');
+    document.getElementById('victoryBonus').innerText = `Bonus +${bonus} Gold`;
+    document.getElementById('victoryScreen').style.display = 'flex';
+    appendGameLog(`MENANG! Bonus +${bonus} Gold.`, `UPDATE player_progress SET gold = ${playerState.gold};`);
 }
 
 function advanceToNextLevel() {
-    clearInterval(victoryCountdownInterval);
-    clearTimeout(victoryAutoTimer);
-
-    const screen = document.getElementById('victoryScreen');
-    if (screen) screen.style.display = 'none';
-
+    document.getElementById('victoryScreen').style.display = 'none';
     const nextLevel = currentLevelData.level < gameLevels.length ? currentLevelData.level + 1 : 1;
     playerState.isVictory = false;
-    playerState.hp = Math.min(playerState.maxHp, playerState.hp + 25);
-    playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
-    updateHUD();
+    playerGroup.position.set(0, 0, 0);
     selectLevel(nextLevel);
 }
 
-// 5. KATALOG BANGUNAN, KEBUN & TOKO SENJATA
+// 5. TOKO & PEMBANGUNAN
 function openBuildMenu(category) {
     playerState.isPaused = true;
     const modal = document.getElementById('buildModal');
     const title = document.getElementById('modalTitle');
-    const optionsContainer = document.getElementById('buildOptionsContainer');
-    optionsContainer.innerHTML = '';
+    const box = document.getElementById('buildOptionsContainer');
+    box.innerHTML = '';
 
     if (category === 'house') {
-        title.innerText = "Pilih Rumah & Benteng";
-        let options = [
-            { name: "Cottage Kayu Klasik", cost: 60, type: "house_classic" },
-            { name: "Villa Modern Luxury", cost: 150, type: "house_modern" },
-            { name: "Benteng Batu Pertahanan", cost: 200, type: "fort_stone" },
-            { name: "Menara Pengintai Tinggi", cost: 120, type: "tower_watch" }
-        ];
-        options.forEach(opt => {
-            optionsContainer.innerHTML += `<button class="btn btn-outline-info p-3 text-start text-white border-2 m-2" style="width: 220px;" onclick="buildSelectedObject('${opt.type}', ${opt.cost})">
-                <div class="fw-bold fs-6">${opt.name}</div>
-                <small class="text-warning fw-bold">Biaya: ${opt.cost} Gold</small>
-            </button>`;
+        title.innerText = "Bangun Rumah & Benteng";
+        [
+            { name: "Cottage Kayu", cost: 60, type: "house_classic" },
+            { name: "Villa Modern", cost: 150, type: "house_modern" },
+            { name: "Benteng Batu", cost: 200, type: "fort_stone" }
+        ].forEach(o => {
+            box.innerHTML += `<button class="btn btn-outline-info p-3 text-white border-2 m-1" style="width:200px" onclick="buildSelectedObject('${o.type}', ${o.cost})">
+                <div class="fw-bold">${o.name}</div><small class="text-warning">${o.cost} Gold</small></button>`;
         });
     } else if (category === 'farm') {
-        title.innerText = "Sawah & Kebun";
-        let options = [
-            { name: "Sawah Padi Subur", cost: 30, type: "farm_padi" },
-            { name: "Kebun Buah Apel", cost: 50, type: "farm_apple" },
-            { name: "Kebun Wortel Segar", cost: 40, type: "farm_carrot" },
-            { name: "Taman Bunga Indah", cost: 35, type: "farm_flower" }
-        ];
-        options.forEach(opt => {
-            optionsContainer.innerHTML += `<button class="btn btn-outline-success p-3 text-start text-white border-2 m-2" style="width: 220px;" onclick="buildSelectedObject('${opt.type}', ${opt.cost})">
-                <div class="fw-bold fs-6">${opt.name}</div>
-                <small class="text-warning fw-bold">Biaya: ${opt.cost} Gold</small>
-            </button>`;
+        title.innerText = "Bangun Kebun & Taman";
+        [
+            { name: "Sawah Padi", cost: 30, type: "farm_padi" },
+            { name: "Kebun Apel", cost: 50, type: "farm_apple" }
+        ].forEach(o => {
+            box.innerHTML += `<button class="btn btn-outline-success p-3 text-white border-2 m-1" style="width:200px" onclick="buildSelectedObject('${o.type}', ${o.cost})">
+                <div class="fw-bold">${o.name}</div><small class="text-warning">${o.cost} Gold</small></button>`;
         });
-    } else if (category === 'weapon') {
-        title.innerText = "Toko Senjata & Peledak";
-        let items = [
+    } else {
+        title.innerText = "Toko Senjata";
+        [
             { name: "Pistol Standard", cost: 0, dmg: 30, type: "bullet" },
-            { name: "Submachine Gun (SMG)", cost: 90, dmg: 45, type: "bullet" },
             { name: "Shotgun Sebar", cost: 140, dmg: 70, type: "shotgun" },
-            { name: "Assault Rifle AK-47", cost: 180, dmg: 65, type: "bullet" },
-            { name: "Peluncur Roket (Bazooka)", cost: 260, dmg: 120, type: "rocket" },
-            { name: "Bom Granat Peledak (AoE)", cost: 300, dmg: 180, type: "bomb" }
-        ];
-        items.forEach(item => {
-            optionsContainer.innerHTML += `<button class="btn btn-outline-warning p-3 text-start text-white border-2 m-2" style="width: 220px;" onclick="buyWeapon('${item.name}', ${item.cost}, ${item.dmg}, '${item.type}')">
-                <div class="fw-bold fs-6">${item.name}</div>
-                <small class="text-danger fw-bold">Damage: ${item.dmg}</small><br>
-                <small class="text-warning fw-bold">Harga: ${item.cost} Gold</small>
-            </button>`;
+            { name: "Bom Granat", cost: 300, dmg: 180, type: "bomb" }
+        ].forEach(item => {
+            box.innerHTML += `<button class="btn btn-outline-warning p-3 text-white border-2 m-1" style="width:200px" onclick="buyWeapon('${item.name}', ${item.cost}, ${item.dmg}, '${item.type}')">
+                <div class="fw-bold">${item.name}</div><small class="text-danger">DMG ${item.dmg}</small> | <small class="text-warning">${item.cost} Gold</small></button>`;
         });
     }
     modal.style.display = 'flex';
 }
-
-function closeBuildModal() {
-    document.getElementById('buildModal').style.display = 'none';
-    playerState.isPaused = false;
+function closeBuildModal() { document.getElementById('buildModal').style.display = 'none'; playerState.isPaused = false; }
+function toggleSqlModal() {
+    const m = document.getElementById('sqlModal');
+    const isHidden = m.style.display === 'none' || !m.style.display;
+    m.style.display = isHidden ? 'flex' : 'none';
+    playerState.isPaused = isHidden;
 }
 
 function buyWeapon(name, cost, dmg, type) {
     if (playerState.gold < cost) { showToast("Gold tidak cukup!"); closeBuildModal(); return; }
-    playerState.gold -= cost;
-    playerState.currentWeapon = name;
-    playerState.weaponDmg = dmg;
-    playerState.weaponType = type;
-    document.getElementById('hudWeapon').innerText = name; updateHUD(); closeBuildModal();
-    showToast("Berhasil membeli " + name + "!");
+    playerState.gold -= cost; playerState.currentWeapon = name; playerState.weaponDmg = dmg; playerState.weaponType = type;
+    document.getElementById('hudWeapon').innerText = name.split(' ')[0];
+    updateHUD(); closeBuildModal(); showToast("Berhasil membeli " + name + "!");
 }
 
 function buildSelectedObject(type, cost) {
     if (playerState.gold < cost) { showToast("Gold tidak cukup!"); closeBuildModal(); return; }
     playerState.gold -= cost; updateHUD(); closeBuildModal();
-
     let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
-    let targetPos = playerGroup.position.clone().add(forward.multiplyScalar(6.0));
-    let groundY = getTerrainHeight(targetPos.x, targetPos.z);
-    targetPos.y = groundY;
-
-    let objGroup = new THREE.Group();
-
+    let pos = playerGroup.position.clone().add(forward.multiplyScalar(6.0));
+    pos.y = getTerrainHeight(pos.x, pos.z);
+    let obj = new THREE.Group();
     if (type === 'house_classic') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(4, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0x854d0e }));
-        wall.position.y = 1.4; wall.castShadow = true; objGroup.add(wall);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 2.0, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
-        roof.position.y = 3.8; roof.rotation.y = Math.PI / 4; roof.castShadow = true; objGroup.add(roof);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(4, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+        w.position.y = 1.4; w.castShadow = true; obj.add(w);
+        const r = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.2, 4), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        r.position.y = 3.9; r.rotation.y = Math.PI / 4; r.castShadow = true; obj.add(r);
     } else if (type === 'house_modern') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 5), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
-        wall.position.y = 1.75; wall.castShadow = true; objGroup.add(wall);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.8, 0.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
-        glass.position.set(0, 2.0, 2.51); objGroup.add(glass);
-    } else if (type === 'fort_stone') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(6, 3.0, 1.2), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-        wall.position.y = 1.5; wall.castShadow = true; objGroup.add(wall);
-    } else if (type === 'tower_watch') {
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 7.0, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
-        tower.position.y = 3.5; tower.castShadow = true; objGroup.add(tower);
-    } else if (type === 'farm_padi') {
-        const soil = new THREE.Mesh(new THREE.BoxGeometry(5, 0.2, 5), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-        soil.position.y = 0.1; objGroup.add(soil);
-        for (let rx = -1.8; rx <= 1.8; rx += 1.2) {
-            for (let rz = -1.8; rz <= 1.8; rz += 1.2) {
-                const plant = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.0, 4), new THREE.MeshStandardMaterial({ color: 0x84cc16 }));
-                plant.position.set(rx, 0.6, rz); objGroup.add(plant);
-            }
-        }
-    } else if (type === 'farm_apple') {
-        const tree = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2.5, 6), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
-        tree.position.y = 1.25; objGroup.add(tree);
-        const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.6, 8, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-        leaves.position.y = 2.8; objGroup.add(leaves);
-        const apple = new THREE.Mesh(new THREE.SphereGeometry(0.25, 6, 6), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-        apple.position.set(0.6, 2.8, 1.2); objGroup.add(apple);
-    } else if (type === 'farm_carrot') {
-        const soil = new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 4), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
-        soil.position.y = 0.1; objGroup.add(soil);
-        for (let rx = -1.2; rx <= 1.2; rx += 1.2) {
-            for (let rz = -1.2; rz <= 1.2; rz += 1.2) {
-                const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.8, 5), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
-                carrot.position.set(rx, 0.4, rz); carrot.rotation.x = Math.PI; objGroup.add(carrot);
-            }
-        }
-    } else if (type === 'farm_flower') {
-        const patch = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.15, 12), new THREE.MeshStandardMaterial({ color: 0x15803d }));
-        patch.position.y = 0.08; objGroup.add(patch);
-        const flower = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5), new THREE.MeshStandardMaterial({ color: 0xec4899 }));
-        flower.position.set(0, 0.5, 0); objGroup.add(flower);
+        const w = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 5), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+        w.position.y = 1.75; w.castShadow = true; obj.add(w);
+    } else {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 5), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+        s.position.y = 0.15; obj.add(s);
     }
-
-    objGroup.position.copy(targetPos);
-    scene.add(objGroup);
-    collisionBoxes.push(new THREE.Box3().setFromObject(objGroup));
+    obj.position.copy(pos); scene.add(obj); dynamicEnvironment.push(obj);
     playSound('coin'); showToast("Berhasil membangun " + type + "!");
 }
 
 function openLevelSelect() {
-    clearInterval(victoryCountdownInterval);
-    clearTimeout(victoryAutoTimer);
-    document.getElementById('victoryScreen').style.display = 'none';
-    playerState.isVictory = false;
     playerState.isPaused = true;
-
-    const modal = document.getElementById('levelSelectModal');
-    const levelContainer = document.getElementById('levelContainer');
-    levelContainer.innerHTML = '';
-
+    const containerEl = document.getElementById('levelContainer');
+    containerEl.innerHTML = '';
     gameLevels.forEach(lvl => {
-        let activeBadge = (currentLevelData.level === lvl.level) ? '<span class="badge bg-success ms-2">Aktif</span>' : '';
-        const hexColor = '#' + lvl.color.toString(16).padStart(6, '0');
-        levelContainer.innerHTML += `
-            <div class="card bg-secondary text-white p-3 m-1" style="width: 220px; cursor: pointer; border: 2px solid ${hexColor};" onclick="selectLevel(${lvl.level})">
-                <h5>Level ${lvl.level} ${activeBadge}</h5>
-                <h6 class="text-info">${lvl.name}</h6>
-                <p class="small mb-1">Kesulitan: <strong>${lvl.difficulty}</strong></p>
-                <p class="small text-warning mb-0">Musuh: ${lvl.enemies} Unit</p>
-            </div>
-        `;
+        containerEl.innerHTML += `<div class="card bg-dark text-white p-3 m-1" style="width:200px; cursor:pointer; border:3px solid #${lvl.color.toString(16).padStart(6,'0')}" onclick="selectLevel(${lvl.level})">
+            <h5 class="text-warning mb-1">${lvl.name}</h5>
+            <div class="small">${lvl.fullName}</div>
+            <div class="small text-info mt-1">Musuh: ${lvl.enemies}</div>
+        </div>`;
     });
-    modal.style.display = 'flex';
+    document.getElementById('levelSelectModal').style.display = 'flex';
 }
+function closeLevelSelect() { document.getElementById('levelSelectModal').style.display = 'none'; playerState.isPaused = false; }
 
 function selectLevel(lvlNum) {
     currentLevelData = gameLevels.find(l => l.level === lvlNum);
-    document.getElementById('hudLevel').innerText = currentLevelData.level;
     document.getElementById('hudLocationName').innerText = currentLevelData.name;
-
     buildEnvironmentForLevel(currentLevelData);
     spawnEnemiesForLevel(currentLevelData.enemies);
-    spawnCoins(55);
-    spawnCrystals(25);
-
-    document.getElementById('levelSelectModal').style.display = 'none';
-    playerState.isVictory = false;
-    playerState.isPaused = false;
-    showToast("Level " + lvlNum + " (" + currentLevelData.name + ") siap dimainkan!");
+    spawnCoins(45); spawnCrystals(18);
+    closeLevelSelect();
+    showToast(`${currentLevelData.name} siap dimainkan!`);
 }
 
-// 6. KONTROL KEYBOARD + MOBILE TOUCH
+// 6. KONTROL KEYBOARD & MOBILE
 const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
 const mobileInput = { x: 0, y: 0, active: false, pointerId: null };
 let walkCycle = 0;
@@ -778,7 +680,6 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') shootBullet();
     if (k === 'e') interactVehicle();
 });
-
 window.addEventListener('keyup', (e) => {
     let k = e.key.toLowerCase();
     if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
@@ -792,412 +693,179 @@ window.addEventListener('keyup', (e) => {
 function interactVehicle() {
     const badge = document.getElementById('vehicleStatusBadge');
     if (playerState.mode === 'walk') {
-        let closestPlane = null, minDist = 999;
-        planes.forEach(p => {
-            let d = playerGroup.position.distanceTo(p.position);
-            if (d < minDist) { minDist = d; closestPlane = p; }
-        });
-        if (closestPlane && minDist < 7.0) {
-            playerState.mode = 'plane';
-            playerState.activeVehicle = closestPlane;
-            if (badge) badge.innerHTML = '<i class="bi bi-airplane-fill text-info"></i> ' + closestPlane.userData.name;
-            showToast("Naik " + closestPlane.userData.name + "!");
-        } else {
-            showToast("Dekati pesawat terlebih dahulu!");
-        }
+        let closest = planes.find(p => playerGroup.position.distanceTo(p.position) < 8.5);
+        if (closest) {
+            playerState.mode = 'plane'; playerState.activeVehicle = closest;
+            if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${closest.userData.name}`;
+            showToast("Naik " + closest.userData.name + "!");
+        } else showToast("Dekati pesawat terlebih dahulu!");
     } else {
-        playerState.mode = 'walk';
-        playerState.activeVehicle = null;
-        if (badge) badge.innerHTML = '<i class="bi bi-person-walking text-success"></i> Jalan Kaki';
-        showToast("Turun dari kendaraan.");
+        playerState.mode = 'walk'; playerState.activeVehicle = null;
+        if (badge) badge.innerHTML = `<i class="bi bi-person-walking"></i> Jalan Kaki`;
     }
 }
 
 function shootBullet() {
     if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
     let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
-    let startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-
-    if (playerState.weaponType === 'bomb') {
-        playSound('bomb');
-        const bombMesh = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), new THREE.MeshStandardMaterial({ color: 0x111827 }));
-        bombMesh.position.copy(startPos);
-        bombMesh.userData = { dir: forward, velocityY: 0.25, life: 90, damage: playerState.weaponDmg };
-        scene.add(bombMesh); bombs.push(bombMesh);
-    } else if (playerState.weaponType === 'shotgun') {
-        playSound('shoot');
-        for (let i = -1; i <= 1; i++) {
-            let spreadDir = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * 0.15);
-            const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
-            bullet.position.copy(startPos);
-            bullet.userData = { dir: spreadDir, life: 40, damage: playerState.weaponDmg };
-            scene.add(bullet); bullets.push(bullet);
-        }
-    } else {
-        playSound('shoot');
-        const bullet = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
-        bullet.position.copy(startPos);
-        bullet.userData = { dir: forward, life: 60, damage: playerState.weaponDmg };
-        scene.add(bullet); bullets.push(bullet);
-    }
+    let startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+    playSound(playerState.weaponType === 'bomb' ? 'bomb' : 'shoot');
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    b.position.copy(startPos); b.userData = { dir: forward, life: 60, damage: playerState.weaponDmg };
+    scene.add(b); bullets.push(b);
 }
 
-// 7. RESIZE & KONTROL VIRTUAL JOYSTICK
+// 7. RESIZE & GAME LOOP
 function syncViewportSize() {
-    if (!container || !renderer || !camera) return;
-    const width = Math.max(container.clientWidth, 320);
-    const height = Math.max(container.clientHeight, 320);
-
+    const w = Math.max(container.clientWidth, 320), h = Math.max(container.clientHeight, 320);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(dpr);
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height, false);
-
-    if (minimapCanvas && minimapCanvas.parentElement) {
-        const size = Math.max(minimapCanvas.parentElement.clientWidth, 72);
-        minimapCanvas.width = Math.round(size * dpr);
-        minimapCanvas.height = Math.round(size * dpr);
-        if (ctxMap) ctxMap.setTransform(dpr, 0, 0, dpr, 0, 0);
+    renderer.setPixelRatio(dpr); camera.aspect = w / h; camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    if (minimapCanvas) {
+        minimapCanvas.width = 82 * dpr; minimapCanvas.height = 82 * dpr;
+        ctxMap.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 }
-
 window.addEventListener('resize', syncViewportSize);
-window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
 syncViewportSize();
 
-const joystickZone = document.getElementById('joystickZone');
-const joystickStick = document.getElementById('joystickStick');
-
-function resetJoystick() {
-    mobileInput.x = 0;
-    mobileInput.y = 0;
-    mobileInput.active = false;
-    mobileInput.pointerId = null;
-    if (joystickStick) {
-        joystickStick.style.transform = 'translate(-50%, -50%)';
-    }
-}
-
-function updateJoystickFromClient(clientX, clientY) {
-    if (!joystickZone || !joystickStick) return;
-    const rect = joystickZone.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxRadius = rect.width * 0.34;
-
-    let dx = clientX - cx;
-    let dy = clientY - cy;
-    const dist = Math.hypot(dx, dy);
-
-    if (dist > maxRadius && dist > 0) {
-        dx = (dx / dist) * maxRadius;
-        dy = (dy / dist) * maxRadius;
-    }
-
-    mobileInput.x = maxRadius > 0 ? dx / maxRadius : 0;
-    mobileInput.y = maxRadius > 0 ? dy / maxRadius : 0;
-    joystickStick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-}
-
-if (joystickZone) {
-    joystickZone.addEventListener('pointerdown', (e) => {
-        if (playerState.isPaused || playerState.isGameOver) return;
-        e.preventDefault();
-        joystickZone.setPointerCapture(e.pointerId);
-        mobileInput.active = true;
-        mobileInput.pointerId = e.pointerId;
-        updateJoystickFromClient(e.clientX, e.clientY);
-    });
-
-    joystickZone.addEventListener('pointermove', (e) => {
-        if (!mobileInput.active || e.pointerId !== mobileInput.pointerId) return;
-        e.preventDefault();
-        updateJoystickFromClient(e.clientX, e.clientY);
-    });
-
-    const endJoystick = (e) => {
-        if (e.pointerId === mobileInput.pointerId) resetJoystick();
-    };
-    joystickZone.addEventListener('pointerup', endJoystick);
-    joystickZone.addEventListener('pointercancel', endJoystick);
-}
-
-function bindHoldButton(id, keyName) {
-    const btn = document.getElementById(id);
-    if (!btn) return;
-    const press = (e) => {
-        if (playerState.isPaused || playerState.isGameOver) return;
-        e.preventDefault();
-        keys[keyName] = true;
-    };
-    const release = (e) => {
-        e.preventDefault();
-        keys[keyName] = false;
-    };
-    btn.addEventListener('pointerdown', press);
-    btn.addEventListener('pointerup', release);
-    btn.addEventListener('pointercancel', release);
-    btn.addEventListener('pointerleave', release);
-}
-
-bindHoldButton('btnAscend', 'space');
-bindHoldButton('btnDescend', 'shift');
-
-const btnVehicle = document.getElementById('btnVehicle');
-if (btnVehicle) {
-    btnVehicle.addEventListener('pointerdown', (e) => {
-        if (playerState.isPaused || playerState.isGameOver) return;
-        e.preventDefault();
-        interactVehicle();
-    });
-}
-
-const btnFire = document.getElementById('btnFire');
-if (btnFire) {
-    btnFire.addEventListener('pointerdown', (e) => {
-        if (playerState.isPaused || playerState.isGameOver) return;
-        e.preventDefault();
-        shootBullet();
-    });
-}
-
-// 8. GAME LOOP UTAMA
 function animate() {
     requestAnimationFrame(animate);
-
     for (let i = activeParticles.length - 1; i >= 0; i--) {
         const p = activeParticles[i];
-        p.mesh.position.add(p.vel);
-        p.vel.y -= 0.03;
-        p.life -= 1;
-        if (p.life <= 0) {
-            scene.remove(p.mesh);
-            activeParticles.splice(i, 1);
-        }
+        p.mesh.position.add(p.vel); p.vel.y -= 0.03; p.life--;
+        if (p.life <= 0) { scene.remove(p.mesh); activeParticles.splice(i, 1); }
     }
+    if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
 
-    if (playerState.isPaused || playerState.isGameOver) {
-        renderer.render(scene, camera);
-        return;
-    }
+    let speed = (playerState.mode === 'plane' ? 0.9 : 0.35) * currentLevelData.speedMultiplier;
+    const moveX = ((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + mobileInput.x) * speed;
+    const moveZ = ((keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y) * speed;
 
-    let speed = (playerState.mode === 'plane' ? 0.95 : 0.38) * currentLevelData.speedMultiplier;
-    const inputX = Math.max(-1, Math.min(1, (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + mobileInput.x));
-    const inputZ = Math.max(-1, Math.min(1, (keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y));
-    const deadzone = 0.14;
-    const moveX = Math.abs(inputX) > deadzone ? inputX * speed : 0;
-    const moveZ = Math.abs(inputZ) > deadzone ? inputZ * speed : 0;
-
-    if (moveX !== 0 || moveZ !== 0) {
-        playerGroup.position.x += moveX;
-        playerGroup.position.z += moveZ;
+    if (Math.abs(moveX) > 0.02 || Math.abs(moveZ) > 0.02) {
+        playerGroup.position.x += moveX; playerGroup.position.z += moveZ;
         playerGroup.rotation.y = Math.atan2(moveX, moveZ);
-
         if (playerState.mode === 'walk') {
             playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
-
-            walkCycle += 0.35;
-            let lLeg = playerGroup.getObjectByName("leftLegGroup");
-            let rLeg = playerGroup.getObjectByName("rightLegGroup");
-            let lArm = playerGroup.getObjectByName("leftArmGroup");
-            let rArm = playerGroup.getObjectByName("rightArmGroup");
-
-            if (lLeg && rLeg) {
-                lLeg.rotation.x = Math.sin(walkCycle) * 0.6;
-                rLeg.rotation.x = -Math.sin(walkCycle) * 0.6;
-            }
-            if (lArm && rArm) {
-                lArm.rotation.x = -Math.sin(walkCycle) * 0.5;
-                rArm.rotation.x = Math.sin(walkCycle) * 0.5;
-            }
-        } else if (playerState.mode === 'plane' && playerState.activeVehicle) {
+            walkCycle += 0.3;
+            playerGroup.getObjectByName("leftLegGroup").rotation.x = Math.sin(walkCycle) * 0.6;
+            playerGroup.getObjectByName("rightLegGroup").rotation.x = -Math.sin(walkCycle) * 0.6;
+            playerGroup.getObjectByName("leftArmGroup").rotation.x = -Math.sin(walkCycle) * 0.5;
+            playerGroup.getObjectByName("rightArmGroup").rotation.x = Math.sin(walkCycle) * 0.5;
+        } else if (playerState.activeVehicle) {
             playerState.activeVehicle.position.copy(playerGroup.position);
             playerState.activeVehicle.rotation.y = playerGroup.rotation.y;
-            let prop = playerState.activeVehicle.getObjectByName("propeller");
-            if (prop) prop.rotation.z += 0.5;
-        }
-    } else if (playerState.mode === 'walk') {
-        playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
-        let lLeg = playerGroup.getObjectByName("leftLegGroup");
-        let rLeg = playerGroup.getObjectByName("rightLegGroup");
-        let lArm = playerGroup.getObjectByName("leftArmGroup");
-        let rArm = playerGroup.getObjectByName("rightArmGroup");
-        if (lLeg) lLeg.rotation.x = 0;
-        if (rLeg) rLeg.rotation.x = 0;
-        if (lArm) lArm.rotation.x = 0;
-        if (rArm) rArm.rotation.x = 0;
-    }
-
-    if (playerState.mode === 'plane') {
-        if (keys.space) playerGroup.position.y += 0.4;
-        if (keys.shift && playerGroup.position.y > getTerrainHeight(playerGroup.position.x, playerGroup.position.z)) {
-            playerGroup.position.y -= 0.4;
+            playerState.activeVehicle.getObjectByName("propeller").rotation.z += 0.5;
         }
     }
 
-    enemies.forEach((enemy) => {
+    // Shiba Inu mengikuti pemain dengan lembut
+    const targetPetX = playerGroup.position.x + Math.sin(playerGroup.rotation.y + 1.2) * 2.5;
+    const targetPetZ = playerGroup.position.z + Math.cos(playerGroup.rotation.y + 1.2) * 2.5;
+    shibaPet.position.x += (targetPetX - shibaPet.position.x) * 0.08;
+    shibaPet.position.z += (targetPetZ - shibaPet.position.z) * 0.08;
+    shibaPet.position.y = getTerrainHeight(shibaPet.position.x, shibaPet.position.z);
+    shibaPet.rotation.y = playerGroup.rotation.y;
+
+    enemies.forEach(enemy => {
         let dx = playerGroup.position.x - enemy.position.x;
         let dz = playerGroup.position.z - enemy.position.z;
-        let dist = Math.sqrt(dx * dx + dz * dz);
-        if (dist < 55) {
+        let dist = Math.hypot(dx, dz);
+        if (dist < 48) {
             if (dist > 6) {
-                enemy.position.x += (dx / dist) * (0.045 * currentLevelData.speedMultiplier);
-                enemy.position.z += (dz / dist) * (0.045 * currentLevelData.speedMultiplier);
+                enemy.position.x += (dx / dist) * 0.045; enemy.position.z += (dz / dist) * 0.045;
                 enemy.position.y = getTerrainHeight(enemy.position.x, enemy.position.z);
             }
             enemy.rotation.y = Math.atan2(dx, dz);
-
             enemy.userData.shootCooldown--;
-            if (enemy.userData.shootCooldown <= 0) {
-                enemyShoot(enemy);
-                enemy.userData.shootCooldown = Math.max(30, 90 - (currentLevelData.level * 6));
-            }
+            if (enemy.userData.shootCooldown <= 0) { enemyShoot(enemy); enemy.userData.shootCooldown = 95; }
         }
     });
 
-    for (let bIdx = bombs.length - 1; bIdx >= 0; bIdx--) {
-        const bomb = bombs[bIdx];
-        bomb.position.addScaledVector(bomb.userData.dir, 0.45);
-        bomb.position.y += bomb.userData.velocityY;
-        bomb.userData.velocityY -= 0.015;
-        bomb.userData.life--;
-
-        let targetGroundY = getTerrainHeight(bomb.position.x, bomb.position.z);
-        if (bomb.position.y <= targetGroundY + 0.2 || bomb.userData.life <= 0) {
-            playSound('explosion');
-            spawnExplosionEffect(bomb.position, 0xef4444, 18);
-
-            for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
-                const enemy = enemies[eIdx];
-                if (bomb.position.distanceTo(enemy.position) < 6.0) {
-                    enemy.userData.hp -= bomb.userData.damage;
-                    if (enemy.userData.hp <= 0) {
-                        spawnExplosionEffect(enemy.position, 0xf97316, 10);
-                        scene.remove(enemy); enemies.splice(eIdx, 1);
-                        playerState.gold += 35; updateHUD();
-                    }
-                }
-            }
-            scene.remove(bomb); bombs.splice(bIdx, 1);
-            checkLevelVictory();
-        }
-    }
-
-    for (let ebIdx = enemyBullets.length - 1; ebIdx >= 0; ebIdx--) {
-        const eb = enemyBullets[ebIdx];
-        eb.position.addScaledVector(eb.userData.dir, 0.6);
-        eb.userData.life--;
-        if (eb.position.distanceTo(playerGroup.position) < 1.6) {
-            scene.remove(eb); enemyBullets.splice(ebIdx, 1);
-            reducePlayerHp(12 + (currentLevelData.level * 2));
-        } else if (eb.userData.life <= 0) {
-            scene.remove(eb); enemyBullets.splice(ebIdx, 1);
-        }
-    }
-
-    for (let bIdx = bullets.length - 1; bIdx >= 0; bIdx--) {
-        const b = bullets[bIdx];
-        b.position.addScaledVector(b.userData.dir, 1.0);
-        b.userData.life--;
-        let hitEnemy = false;
-
-        for (let eIdx = enemies.length - 1; eIdx >= 0; eIdx--) {
-            const enemy = enemies[eIdx];
-            if (b.position.distanceTo(enemy.position) < 1.6) {
-                scene.remove(b); bullets.splice(bIdx, 1);
-                hitEnemy = true;
-                enemy.userData.hp -= b.userData.damage;
-                if (enemy.userData.hp <= 0) {
-                    spawnExplosionEffect(enemy.position, 0xf97316, 10);
-                    scene.remove(enemy); enemies.splice(eIdx, 1);
-                    playerState.gold += 30; updateHUD();
-                    showToast("Musuh dikalahkan! (+30 Gold)");
-                    checkLevelVictory();
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i]; b.position.addScaledVector(b.userData.dir, 1.0); b.userData.life--;
+        let hit = false;
+        for (let j = enemies.length - 1; j >= 0; j--) {
+            if (b.position.distanceTo(enemies[j].position) < 1.8) {
+                enemies[j].userData.hp -= b.userData.damage;
+                scene.remove(b); bullets.splice(i, 1); hit = true;
+                if (enemies[j].userData.hp <= 0) {
+                    spawnExplosionEffect(enemies[j].position, 0xf97316, 12);
+                    scene.remove(enemies[j]); enemies.splice(j, 1);
+                    playerState.gold += 30; updateHUD(); checkLevelVictory();
                 }
                 break;
             }
         }
-        if (!hitEnemy && b.userData.life <= 0) { scene.remove(b); bullets.splice(bIdx, 1); }
+        if (!hit && b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
     }
 
-    for (let cIdx = coins.length - 1; cIdx >= 0; cIdx--) {
-        const coin = coins[cIdx];
-        coin.rotation.z += 0.05;
-        if (playerGroup.position.distanceTo(coin.position) < 1.5) {
-            scene.remove(coin); coins.splice(cIdx, 1);
-            playerState.gold += 25; playSound('coin'); updateHUD();
-            showToast("Mendapat +25 Gold!");
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i]; eb.position.addScaledVector(eb.userData.dir, 0.55); eb.userData.life--;
+        if (eb.position.distanceTo(playerGroup.position) < 1.6) {
+            scene.remove(eb); enemyBullets.splice(i, 1); reducePlayerHp(10);
+        } else if (eb.userData.life <= 0) { scene.remove(eb); enemyBullets.splice(i, 1); }
+    }
+
+    coins.forEach((c, i) => {
+        c.rotation.z += 0.05;
+        if (playerGroup.position.distanceTo(c.position) < 1.8) {
+            scene.remove(c); coins.splice(i, 1); playerState.gold += 25; playSound('coin'); updateHUD();
         }
-    }
+    });
 
-    for (let cIdx = lifeCrystals.length - 1; cIdx >= 0; cIdx--) {
-        const crystal = lifeCrystals[cIdx];
-        crystal.rotation.y += 0.05;
-        if (playerGroup.position.distanceTo(crystal.position) < 1.6) {
-            scene.remove(crystal); lifeCrystals.splice(cIdx, 1);
-            playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35);
-            playSound('heal'); updateHUD();
-            showToast("Kristal Merah Ditambahkan (+35 HP)!");
+    lifeCrystals.forEach((c, i) => {
+        c.rotation.y += 0.05;
+        if (playerGroup.position.distanceTo(c.position) < 1.8) {
+            scene.remove(c); lifeCrystals.splice(i, 1);
+            playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35); playSound('heal'); updateHUD();
         }
-    }
+    });
 
-    dirLight.position.set(playerGroup.position.x + 120, playerGroup.position.y + 180, playerGroup.position.z + 90);
+    dirLight.position.set(playerGroup.position.x + 80, playerGroup.position.y + 130, playerGroup.position.z + 70);
     dirLight.target.position.copy(playerGroup.position);
 
     camera.position.x += (playerGroup.position.x - camera.position.x) * 0.1;
-    camera.position.y += (playerGroup.position.y + 12 - camera.position.y) * 0.1;
-    camera.position.z += (playerGroup.position.z + 18 - camera.position.z) * 0.1;
-    camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1, playerGroup.position.z);
+    camera.position.y += (playerGroup.position.y + 7.5 - camera.position.y) * 0.1;
+    camera.position.z += (playerGroup.position.z + 13 - camera.position.z) * 0.1;
+    camera.lookAt(playerGroup.position.x, playerGroup.position.y + 2.0, playerGroup.position.z);
 
     renderMinimap();
-
     document.getElementById('posX').innerText = Math.round(playerGroup.position.x);
     document.getElementById('posZ').innerText = Math.round(playerGroup.position.z);
-
     renderer.render(scene, camera);
 }
-
 animate();
 
-// 9. AKSI UI (PEMILIHAN KARAKTER, HUD, TOAST, RESPAWN)
+// 8. UI ACTIONS
 function selectGender(gender) {
     playerState.gender = gender;
     scene.remove(playerGroup);
     playerGroup = createCharacterMesh(gender, 'player');
-    playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+    playerGroup.position.set(0, 0, 0);
     scene.add(playerGroup);
-
     document.getElementById('genderModal').style.display = 'none';
-    playerState.isPaused = false; // Langsung bisa dimainkan di Level 1
-    showToast("Karakter siap! Gunakan WASD atau Analog Kiri untuk bergerak.");
+    playerState.isPaused = false;
+    showToast("Selamat bermain! Shiba Inu ikut bersamamu.");
 }
 
 function updateHUD() {
     document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp;
     document.getElementById('hudGold').innerText = playerState.gold;
-    const enemyEl = document.getElementById('hudEnemies');
-    if (enemyEl) enemyEl.innerText = enemies.length;
+    document.getElementById('hudEnemies').innerText = enemies.length;
 }
 
 function showToast(text) {
-    let toast = document.getElementById('toastMsg');
+    const toast = document.getElementById('toastMsg');
     document.getElementById('toastText').innerText = text;
     toast.style.display = 'block';
-    setTimeout(() => toast.style.display = 'none', 2600);
+    setTimeout(() => toast.style.display = 'none', 2500);
 }
 
 function restartGame() {
-    clearInterval(victoryCountdownInterval);
-    clearTimeout(victoryAutoTimer);
-    playerState.hp = 100;
-    playerState.isGameOver = false;
-    playerState.isVictory = false;
-    playerState.isPaused = false;
-    resetJoystick();
-    playerGroup.position.set(0, getTerrainHeight(0, 0), 0);
+    playerState.hp = 100; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false;
+    playerGroup.position.set(0, 0, 0);
     document.getElementById('gameOverScreen').style.display = 'none';
-    document.getElementById('victoryScreen').style.display = 'none';
     spawnEnemiesForLevel(currentLevelData.enemies);
     updateHUD();
 }
