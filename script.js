@@ -2,9 +2,17 @@
 const AudioCtx = window.AudioContext || window.webkitAudioContext;
 let audioCtx = null;
 
+function ensureAudioContext() {
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+    }
+}
+
 function playSound(type) {
     try {
-        if (!audioCtx) audioCtx = new AudioCtx();
+        ensureAudioContext();
+        const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.connect(gain);
@@ -12,41 +20,51 @@ function playSound(type) {
 
         if (type === 'shoot') {
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
-            gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            osc.frequency.setValueAtTime(800, now);
+            osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.1);
+            osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'buy') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(620, now);
+            osc.frequency.exponentialRampToValueAtTime(1240, now + 0.14);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.14);
+            osc.start(now); osc.stop(now + 0.14);
         } else if (type === 'bomb' || type === 'explosion') {
             osc.type = 'square';
-            osc.frequency.setValueAtTime(120, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(20, audioCtx.currentTime + 0.5);
-            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+            osc.frequency.setValueAtTime(120, now);
+            osc.frequency.exponentialRampToValueAtTime(20, now + 0.5);
+            gain.gain.setValueAtTime(0.5, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.5);
+            osc.start(now); osc.stop(now + 0.5);
         } else if (type === 'heal' || type === 'win') {
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(380, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(980, audioCtx.currentTime + 0.35);
-            gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.35);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+            osc.frequency.setValueAtTime(380, now);
+            osc.frequency.exponentialRampToValueAtTime(980, now + 0.35);
+            gain.gain.setValueAtTime(0.3, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+            osc.start(now); osc.stop(now + 0.35);
         } else if (type === 'hit') {
             osc.type = 'square';
-            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.2);
-            gain.gain.setValueAtTime(0.35, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.2);
+            osc.frequency.setValueAtTime(150, now);
+            osc.frequency.exponentialRampToValueAtTime(30, now + 0.2);
+            gain.gain.setValueAtTime(0.35, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.2);
+            osc.start(now); osc.stop(now + 0.2);
         } else if (type === 'coin') {
-            osc.frequency.setValueAtTime(920, audioCtx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(1520, audioCtx.currentTime + 0.12);
-            gain.gain.setValueAtTime(0.28, audioCtx.currentTime);
-            gain.gain.linearRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
-            osc.start(); osc.stop(audioCtx.currentTime + 0.12);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(1520, now + 0.12);
+            gain.gain.setValueAtTime(0.28, now);
+            gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+            osc.start(now); osc.stop(now + 0.12);
         }
     } catch (e) {}
 }
+
+window.addEventListener('pointerdown', ensureAudioContext, { passive: true });
 
 // 2. DATA 8 LEVEL & LOKASI ARENA
 const gameLevels = [
@@ -126,6 +144,7 @@ let victoryAutoTimer = null;
 let victoryCountdownInterval = null;
 let activeCatalogTab = 'weapon';
 let bonusMoveSpeed = 0;
+let lastShotAt = 0;
 
 function getTerrainHeight(x, z) {
     if (Math.abs(x) < 18 || Math.abs(z) < 18) return 0;
@@ -580,6 +599,7 @@ const ROBLOX_CATALOG = {
 };
 
 function toggleMissionBanner(show) {
+    playSound('coin');
     const banner = document.getElementById('missionBanner');
     const btnShow = document.getElementById('btnShowMission');
     if (banner) banner.style.display = show ? 'flex' : 'none';
@@ -647,6 +667,7 @@ function handleCatalogAction(tab, id) {
     const item = (ROBLOX_CATALOG[tab] || []).find(i => i.id === id);
     if (!item) return;
     if (playerState.gold < item.cost) {
+        playSound('hit');
         showToast('Gold tidak cukup!');
         return;
     }
@@ -656,7 +677,9 @@ function handleCatalogAction(tab, id) {
         playerState.currentWeapon = item.name;
         playerState.weaponDmg = item.dmg;
         playerState.weaponType = item.type;
-        document.getElementById('hudWeapon').innerText = item.name.split(' ')[0];
+        const hudWeapon = document.getElementById('hudWeapon');
+        if (hudWeapon) hudWeapon.innerText = item.name.split(' ')[0];
+        playSound('shoot');
         showToast(`Equip ${item.name}!`);
     } else if (tab === 'shop') {
         if (item.heal) playerState.hp = Math.min(playerState.maxHp, playerState.hp + item.heal);
@@ -664,7 +687,7 @@ function handleCatalogAction(tab, id) {
             playerState.maxHp += item.maxHpBonus;
             playerState.hp = playerState.maxHp;
         }
-        if (item.speedBonus) bonusMoveSpeed += item.speedBonus;
+        if (item.speedBonus) bonusMoveSpeed = Math.min(0.45, bonusMoveSpeed + item.speedBonus);
         if (item.petHeal) {
             playerState.hp = Math.min(playerState.maxHp, playerState.hp + 30);
             callPet();
@@ -672,12 +695,13 @@ function handleCatalogAction(tab, id) {
         playSound('heal');
         showToast(`Memakai ${item.name}!`);
     } else if (tab === 'house' || tab === 'farm') {
-        buildSelectedObject(item.id, 0);
+        buildSelectedObject(item.id, 0, true);
+        playSound('buy');
     }
 
     updateHUD();
-    renderCatalogItems();
-    appendGameLog(`Membeli ${item.name} (${item.cost} Gold).`);
+    appendGameLog(`Membeli ${item.name} (${item.cost} Gold).`, `INSERT INTO player_inventory (item_id, cost) VALUES ('${item.id}', ${item.cost});`);
+    closeBuildModal();
 }
 
 function openBuildMenu(category = 'weapon') {
@@ -685,37 +709,44 @@ function openBuildMenu(category = 'weapon') {
     playerState.isPaused = true;
     const searchEl = document.getElementById('catalogSearch');
     if (searchEl) searchEl.value = '';
-    document.getElementById('buildModal').style.display = 'flex';
+    const modal = document.getElementById('buildModal');
+    if (modal) modal.style.display = 'flex';
     switchCatalogTab(category);
 }
 
 function closeBuildModal() {
-    document.getElementById('buildModal').style.display = 'none';
+    const modal = document.getElementById('buildModal');
+    if (modal) modal.style.display = 'none';
     playerState.isPaused = false;
 }
 
 function toggleSqlModal() {
     resetJoystick();
     const m = document.getElementById('sqlModal');
+    if (!m) return;
     const isHidden = m.style.display === 'none' || !m.style.display;
     m.style.display = isHidden ? 'flex' : 'none';
     playerState.isPaused = isHidden;
 }
 
 function buyWeapon(name, cost, dmg, type) {
-    if (playerState.gold < cost) { showToast("Gold tidak cukup!"); closeBuildModal(); return; }
+    if (playerState.gold < cost) { playSound('hit'); showToast("Gold tidak cukup!"); closeBuildModal(); return; }
     playerState.gold -= cost; playerState.currentWeapon = name; playerState.weaponDmg = dmg; playerState.weaponType = type;
-    document.getElementById('hudWeapon').innerText = name.split(' ')[0];
+    const hudWeapon = document.getElementById('hudWeapon');
+    if (hudWeapon) hudWeapon.innerText = name.split(' ')[0];
+    playSound('buy');
     updateHUD(); closeBuildModal(); showToast("Berhasil membeli " + name + "!");
 }
 
-function buildSelectedObject(type, cost) {
-    if (playerState.gold < cost) { showToast("Gold tidak cukup!"); closeBuildModal(); return; }
+function buildSelectedObject(type, cost, silentSound = false) {
+    if (playerState.gold < cost) { playSound('hit'); showToast("Gold tidak cukup!"); closeBuildModal(); return; }
     playerState.gold -= cost; updateHUD();
-    let forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
-    let pos = playerGroup.position.clone().add(forward.multiplyScalar(6.0));
+    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
+    const pos = playerGroup.position.clone().add(forward.multiplyScalar(6.0));
     pos.y = getTerrainHeight(pos.x, pos.z);
-    let obj = new THREE.Group();
+    const obj = new THREE.Group();
+    let colliderRadius = 2.4;
+
     if (type === 'house_classic') {
         const w = new THREE.Mesh(new THREE.BoxGeometry(4, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0x92400e }));
         w.position.y = 1.4; w.castShadow = true; obj.add(w);
@@ -724,24 +755,30 @@ function buildSelectedObject(type, cost) {
     } else if (type === 'house_modern') {
         const w = new THREE.Mesh(new THREE.BoxGeometry(5, 3.5, 5), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
         w.position.y = 1.75; w.castShadow = true; obj.add(w);
+        colliderRadius = 3.0;
     } else if (type === 'fort_stone') {
         const wall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 3.2, 1.4), new THREE.MeshStandardMaterial({ color: 0x64748b }));
         wall.position.y = 1.6; wall.castShadow = true; obj.add(wall);
+        colliderRadius = 3.4;
     } else if (type === 'cyber_tower') {
         const spire = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 11, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x1d4ed8, emissiveIntensity: 0.35 }));
         spire.position.y = 5.5; spire.castShadow = true; obj.add(spire);
     } else if (type === 'greenhouse') {
         const dome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 10), new THREE.MeshStandardMaterial({ color: 0x34d399, transparent: true, opacity: 0.55 }));
         dome.position.y = 2.2; obj.add(dome);
+        colliderRadius = 3.2;
     } else if (type === 'solar_garden') {
         const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(2.2), new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.4 }));
         crystal.position.y = 2.6; obj.add(crystal);
     } else {
         const s = new THREE.Mesh(new THREE.BoxGeometry(5, 0.3, 5), new THREE.MeshStandardMaterial({ color: type === 'farm_apple' ? 0x22c55e : 0x16a34a }));
         s.position.y = 0.15; obj.add(s);
+        colliderRadius = 0;
     }
     obj.position.copy(pos); scene.add(obj); dynamicEnvironment.push(obj);
-    playSound('coin'); showToast("Berhasil membangun " + type + "!");
+    if (colliderRadius > 0) collisionBoxes.push({ x: pos.x, z: pos.z, r: colliderRadius });
+    if (!silentSound) playSound('buy');
+    showToast("Berhasil membangun " + type + "!");
 }
 
 function openLevelSelect() {
@@ -766,6 +803,7 @@ function selectLevel(lvlNum) {
     buildEnvironmentForLevel(currentLevelData);
     spawnEnemiesForLevel(currentLevelData.enemies);
     spawnCoins(45); spawnCrystals(18);
+    playSound('coin');
     closeLevelSelect();
     showToast(`${currentLevelData.name} siap dimainkan!`);
 }
@@ -776,6 +814,13 @@ const mobileInput = { x: 0, y: 0, active: false, pointerId: null };
 let walkCycle = 0;
 
 window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeBuildModal();
+        closeLevelSelect();
+        const sqlModal = document.getElementById('sqlModal');
+        if (sqlModal && sqlModal.style.display === 'flex') toggleSqlModal();
+        return;
+    }
     if (playerState.isPaused) return;
     let k = e.key.toLowerCase();
     if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
@@ -902,6 +947,7 @@ function interactVehicle() {
         if (closest) {
             playerState.mode = 'plane'; playerState.activeVehicle = closest;
             if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${closest.userData.name}`;
+            playSound('coin');
             showToast("Naik " + closest.userData.name + "!");
         } else showToast("Dekati pesawat terlebih dahulu!");
     } else {
@@ -912,6 +958,11 @@ function interactVehicle() {
 
 function shootBullet() {
     if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
+    const now = performance.now();
+    const cooldown = playerState.weaponType === 'bomb' ? 360 : 140;
+    if (now - lastShotAt < cooldown) return;
+    lastShotAt = now;
+
     const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
     const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0));
     playSound(playerState.weaponType === 'bomb' ? 'bomb' : 'shoot');
@@ -959,7 +1010,18 @@ function animate() {
     const moveZ = ((keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y) * speed;
 
     if (Math.abs(moveX) > 0.02 || Math.abs(moveZ) > 0.02) {
-        playerGroup.position.x += moveX; playerGroup.position.z += moveZ;
+        let nextX = playerGroup.position.x + moveX;
+        let nextZ = playerGroup.position.z + moveZ;
+        if (playerState.mode === 'walk') {
+            const blocked = collisionBoxes.some(box => Math.hypot(nextX - box.x, nextZ - box.z) < box.r);
+            if (!blocked) {
+                playerGroup.position.x = nextX;
+                playerGroup.position.z = nextZ;
+            }
+        } else {
+            playerGroup.position.x = nextX;
+            playerGroup.position.z = nextZ;
+        }
         playerGroup.rotation.y = Math.atan2(moveX, moveZ);
         if (playerState.mode === 'walk') {
             playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
@@ -1087,6 +1149,7 @@ function selectGender(gender) {
     scene.add(playerGroup);
     document.getElementById('genderModal').style.display = 'none';
     playerState.isPaused = false;
+    playSound('coin');
     showToast("Selamat bermain! Shiba Inu ikut bersamamu.");
 }
 
@@ -1105,7 +1168,7 @@ function showToast(text) {
 
 function restartGame() {
     resetJoystick();
-    playerState.hp = 100; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false;
+    playerState.hp = playerState.maxHp; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false;
     playerGroup.position.set(0, 0, 0);
     document.getElementById('gameOverScreen').style.display = 'none';
     spawnEnemiesForLevel(currentLevelData.enemies);
