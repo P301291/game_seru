@@ -1843,3 +1843,305 @@ function updateHUD() {
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
 function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
+/* =========================================================================
+ * ENEMY AIR SQUADRONS (Pesawat Musuh) - Drop-in Module for script_11.js
+ * ========================================================================= */
+const EnemyAirSystem = (() => {
+    const planes = [];
+    const enemyProjectiles = [];
+    let sceneRef = null;
+    let currentLevel = 1;
+    let spawnTimer = 0;
+
+    const geoBody = new THREE.BoxGeometry(1.4, 0.7, 3.6);
+    const geoWing = new THREE.BoxGeometry(5.6, 0.18, 1.2);
+    const geoTail = new THREE.BoxGeometry(2.2, 0.16, 0.7);
+    const geoProp = new THREE.BoxGeometry(1.8, 0.12, 0.22);
+    const geoBullet = new THREE.SphereGeometry(0.28, 6, 6);
+
+    const matHull = new THREE.MeshLambertMaterial({ color: 0x334155 });
+    const matTrim = new THREE.MeshLambertMaterial({ color: 0xef4444 });
+    const matProp = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const matBullet = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+
+    function createPlaneMesh() {
+        const group = new THREE.Group();
+
+        const body = new THREE.Mesh(geoBody, matHull);
+        group.add(body);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.25, 1.2), matTrim);
+        stripe.position.set(0, 0.28, 0);
+        group.add(stripe);
+
+        const wing = new THREE.Mesh(geoWing, matHull);
+        wing.position.set(0, 0.1, 0.2);
+        group.add(wing);
+
+        const tail = new THREE.Mesh(geoTail, matTrim);
+        tail.position.set(0, 0.45, -1.55);
+        group.add(tail);
+
+        const prop = new THREE.Mesh(geoProp, matProp);
+        prop.position.set(0, 0, 1.9);
+        group.add(prop);
+
+        group.userData.prop = prop;
+        return group;
+    }
+
+    function clearAll() {
+        while (planes.length) {
+            const p = planes.pop();
+            if (sceneRef && p.mesh) sceneRef.remove(p.mesh);
+        }
+        while (enemyProjectiles.length) {
+            const b = enemyProjectiles.pop();
+            if (sceneRef && b.mesh) sceneRef.remove(b.mesh);
+        }
+    }
+
+    function spawnPlane(index = 0) {
+        if (!sceneRef) return;
+        const mesh = createPlaneMesh();
+        const angle = (index * Math.PI * 0.75) + Math.random() * 0.5;
+        const radius = 38 + Math.random() * 24;
+        const altitude = 22 + Math.min(currentLevel * 2, 16) + Math.random() * 6;
+
+        mesh.position.set(
+            Math.cos(angle) * radius,
+            altitude,
+            Math.sin(angle) * radius
+        );
+        sceneRef.add(mesh);
+
+        const maxHp = 60 + currentLevel * 25;
+        planes.push({
+            id: `air_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            mesh,
+            hp: maxHp,
+            maxHp,
+            orbitAngle: angle,
+            orbitRadius: radius,
+            altitude,
+            speed: 0.36 + Math.min(currentLevel * 0.03, 0.22),
+            fireCooldown: 2.2 + Math.random() * 2.0,
+            hitFlash: 0
+        });
+    }
+
+    function initForLevel(scene, level = 1) {
+        sceneRef = scene;
+        currentLevel = Math.max(1, Number(level) || 1);
+        clearAll();
+
+        // Muncul bertahap: level 1-2 tetap tenang, level 3+ mulai ada patroli udara
+        const targetCount = currentLevel < 3 ? 0 : Math.min(1 + Math.floor((currentLevel - 3) / 2), 4);
+        for (let i = 0; i < targetCount; i++) {
+            spawnPlane(i);
+        }
+
+        if (targetCount > 0 && typeof appendLog === 'function') {
+            appendLog(`[Alert] ${targetCount} pesawat musuh terdeteksi di udara!`);
+        }
+    }
+
+    function getPlayerPos() {
+        if (typeof player !== 'undefined' && player && player.position) {
+            return player.position;
+        }
+        if (typeof camera !== 'undefined' && camera && camera.position) {
+            return camera.position;
+        }
+        return new THREE.Vector3(0, 2, 0);
+    }
+
+    function fireAtPlayer(plane, playerPos) {
+        if (!sceneRef) return;
+        const start = plane.mesh.position.clone();
+        const dir = playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)).sub(start);
+        const dist = dir.length();
+        if (dist > 130) return; // di luar jarak tembak wajar
+        dir.normalize();
+
+        const mesh = new THREE.Mesh(geoBullet, matBullet);
+        mesh.position.copy(start);
+        sceneRef.add(mesh);
+
+        enemyProjectiles.push({
+            mesh,
+            vel: dir.multiplyScalar(34),
+            damage: 6 + Math.min(currentLevel * 2, 14),
+            life: 3.2
+        });
+    }
+
+    function damagePlane(plane, amount) {
+        plane.hp -= amount;
+        plane.hitFlash = 0.14;
+        if (plane.hp <= 0) {
+            const idx = planes.indexOf(plane);
+            if (idx !== -1) planes.splice(idx, 1);
+            if (sceneRef && plane.mesh) sceneRef.remove(plane.mesh);
+
+            // Reward Gold & Score
+            const goldReward = 45 + currentLevel * 15;
+            const scoreReward = 120 + currentLevel * 40;
+            if (typeof state !== 'undefined') {
+                state.gold = (state.gold || 0) + goldReward;
+                state.score = (state.score || 0) + scoreReward;
+            }
+            if (typeof updateHud === 'function') updateHud();
+            if (typeof showToast === 'function') {
+                showToast(`✈️ Pesawat musuh jatuh! +${goldReward} Gold, +${scoreReward} Poin`);
+            }
+            if (typeof appendLog === 'function') {
+                appendLog(`[Combat] Pesawat musuh berhasil ditembak jatuh!`);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    function update(dt) {
+        const delta = Math.min(Math.max(dt || 0.016, 0), 0.05);
+        const playerPos = getPlayerPos();
+
+        // Update pesawat musuh (orbit + banking + tembak)
+        for (let i = planes.length - 1; i >= 0; i--) {
+            const p = planes[i];
+            p.orbitAngle += p.speed * delta;
+
+            const targetX = Math.cos(p.orbitAngle) * p.orbitRadius;
+            const targetZ = Math.sin(p.orbitAngle) * p.orbitRadius;
+            const bobY = p.altitude + Math.sin(p.orbitAngle * 2.5) * 1.8;
+
+            const prevPos = p.mesh.position.clone();
+            p.mesh.position.lerp(new THREE.Vector3(targetX, bobY, targetZ), Math.min(1, delta * 3.2));
+
+            const moveDir = p.mesh.position.clone().sub(prevPos);
+            if (moveDir.lengthSq() > 0.0001) {
+                const lookTarget = p.mesh.position.clone().add(moveDir);
+                p.mesh.lookAt(lookTarget);
+                p.mesh.rotateZ(-0.32); // efek miring saat berbelok
+            }
+
+            if (p.mesh.userData.prop) {
+                p.mesh.userData.prop.rotation.z += delta * 36;
+            }
+
+            if (p.hitFlash > 0) {
+                p.hitFlash -= delta;
+                p.mesh.scale.setScalar(1.08);
+            } else {
+                p.mesh.scale.setScalar(1.0);
+            }
+
+            p.fireCooldown -= delta;
+            if (p.fireCooldown <= 0) {
+                fireAtPlayer(p, playerPos);
+                p.fireCooldown = Math.max(1.8, 3.6 - currentLevel * 0.18) + Math.random() * 1.1;
+            }
+        }
+
+        // Respawn bertahap jika semua habis di level tinggi (batas maksimal 2x per level)
+        if (currentLevel >= 4 && planes.length === 0) {
+            spawnTimer += delta;
+            if (spawnTimer > 16) {
+                spawnTimer = 0;
+                spawnPlane(Math.floor(Math.random() * 4));
+            }
+        }
+
+        // Update proyektil musuh udara
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+            const b = enemyProjectiles[i];
+            b.life -= delta;
+            b.mesh.position.addScaledVector(b.vel, delta);
+
+            const hitDist = b.mesh.position.distanceTo(playerPos.clone().add(new THREE.Vector3(0, 1.2, 0)));
+            if (hitDist < 2.2) {
+                if (typeof damagePlayer === 'function') {
+                    damagePlayer(b.damage);
+                } else if (typeof state !== 'undefined' && typeof state.hp === 'number') {
+                    state.hp = Math.max(0, state.hp - b.damage);
+                    if (typeof updateHud === 'function') updateHud();
+                }
+                sceneRef.remove(b.mesh);
+                enemyProjectiles.splice(i, 1);
+                continue;
+            }
+
+            if (b.life <= 0 || b.mesh.position.y <= 0.2) {
+                sceneRef.remove(b.mesh);
+                enemyProjectiles.splice(i, 1);
+            }
+        }
+    }
+
+    // Cek tabrakan peluru pemain terhadap pesawat musuh
+    function checkPlayerBullets(bulletsArray) {
+        if (!Array.isArray(bulletsArray) || planes.length === 0) return;
+        for (let i = bulletsArray.length - 1; i >= 0; i--) {
+            const bullet = bulletsArray[i];
+            const bPos = bullet.mesh ? bullet.mesh.position : bullet.position;
+            if (!bPos) continue;
+
+            for (let j = planes.length - 1; j >= 0; j--) {
+                const plane = planes[j];
+                if (bPos.distanceTo(plane.mesh.position) < 3.4) {
+                    const dmg = bullet.damage || (typeof getWeaponDamage === 'function' ? getWeaponDamage() : 25);
+                    damagePlane(plane, dmg);
+                    if (sceneRef && bullet.mesh) sceneRef.remove(bullet.mesh);
+                    bulletsArray.splice(i, 1);
+                    break;
+                }
+            }
+        }
+    }
+
+    // Dipakai oleh LOCK / Auto-Aim jika tidak ada musuh darat yang lebih dekat
+    function findNearestPlane(originPos, maxRange = 95) {
+        let best = null;
+        let bestDist = maxRange;
+        for (const p of planes) {
+            const d = p.mesh.position.distanceTo(originPos);
+            if (d < bestDist) {
+                bestDist = d;
+                best = p;
+            }
+        }
+        return best;
+    }
+
+    // Dipakai saat menggambar minimap
+    function drawOnMinimap(ctx, cx, cy, scale, playerPos) {
+        if (!ctx || planes.length === 0) return;
+        ctx.save();
+        for (const p of planes) {
+            const dx = (p.mesh.position.x - playerPos.x) * scale;
+            const dz = (p.mesh.position.z - playerPos.z) * scale;
+            const px = cx + dx;
+            const py = cy + dz;
+
+            ctx.beginPath();
+            ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+            ctx.fillStyle = '#fb923c';
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    return {
+        initForLevel,
+        update,
+        checkPlayerBullets,
+        findNearestPlane,
+        drawOnMinimap,
+        getCount: () => planes.length,
+        clearAll
+    };
+})();
