@@ -1975,7 +1975,25 @@ const mobileInput = { x: 0, y: 0, active: false, pointerId: null };
 let walkCycle = 0;
 
 window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeBuildModal(); closeLevelSelect(); const s = document.getElementById('sqlModal'); if (s && s.style.display === 'flex') toggleSqlModal(); return; }
+    if (e.key === 'Escape') {
+        const anySubModal = ['buildModal', 'levelSelectModal', 'sqlModal', 'guideModal'].some(id => {
+            const el = document.getElementById(id);
+            return el && el.style.display === 'flex';
+        });
+        if (anySubModal) {
+            closeBuildModal(); closeLevelSelect();
+            if (typeof closeGuideModal === 'function') closeGuideModal();
+            const s = document.getElementById('sqlModal');
+            if (s && s.style.display === 'flex') toggleSqlModal();
+        } else if (typeof togglePauseGame === 'function') {
+            togglePauseGame();
+        }
+        return;
+    }
+    if (e.key.toLowerCase() === 'p' && typeof togglePauseGame === 'function') {
+        togglePauseGame();
+        return;
+    }
     if (playerState.isPaused) return;
     const k = e.key.toLowerCase();
     if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
@@ -2368,65 +2386,308 @@ function updateHUD() {
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
 function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
-// --- Patch Integrasi Real UI (tambahkan di bagian bawah script.js asli) ---
-let fpsFrames = 0;
-let fpsLastTime = performance.now();
 
-function handleQuickChatSubmit(e) {
-    if (e) e.preventDefault();
-    const input = document.getElementById('quickChatInput');
-    if (!input) return;
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
-    const lower = text.toLowerCase();
-    if (lower === '/jet' || lower === 'jet') { cycleOrSummonPlayerJet(); return; }
-    if (lower === '/pet' || lower === 'shiba') { callPet(); return; }
-    if (lower === '/heal') {
-        playerState.hp = Math.min(playerState.maxHp, playerState.hp + 25);
-        playSound('heal');
-        updateHUD();
-        showToast('Pulih +25 HP!');
-        return;
+// =========================================================================
+// FITUR PANDUAN PERMAINAN (Auto-Inject HTML/CSS + Tab PC / Android / iOS)
+// =========================================================================
+function detectGuidePlatform() {
+    const ua = navigator.userAgent || '';
+    if (/iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints && navigator.maxTouchPoints > 1 && /Macintosh/i.test(ua))) {
+        return 'ios';
     }
-    mimicPlayerSpeech(text);
+    if (/Android/i.test(ua)) {
+        return 'android';
+    }
+    return 'pc';
 }
 
-const _origUpdateHUD = updateHUD;
-updateHUD = function() {
-    _origUpdateHUD();
-    const hpBar = document.getElementById('hudHpBar');
-    if (hpBar) {
-        const pct = Math.max(0, Math.min(100, (playerState.hp / Math.max(1, playerState.maxHp)) * 100));
-        hpBar.style.width = pct + '%';
-    }
-};
+function getGuidePlatformContent(platform) {
+    const guides = {
+        pc: {
+            title: 'Panduan Bermain — Laptop / PC',
+            controls: [
+                'Gerak karakter / jet: WASD atau tombol panah (Arrow).',
+                'Naik / turun ketinggian jet: Space (naik) dan Shift (turun).',
+                'Menembak: Enter atau tombol tembak di layar.',
+                'Naik / turun jet di landasan: tekan E, atau klik tombol JET di dock bawah untuk memanggil/mengganti livery jet.',
+                'Pause / Lanjut permainan: tekan P (atau Esc saat tidak ada menu terbuka).', 'Tutup jendela / menu aktif: tekan Esc.'
+            ],
+            tips: [
+                'Gunakan tombol bidik (LOCK / LURUS) untuk beralih antara bidik otomatis ke target terdekat atau tembakan lurus.',
+                'Kumpulkan koin, kristal darah, peti harta karun, dan kado misteri untuk bonus Gold, HP, dan boost lari.'
+            ]
+        },
+        android: {
+            title: 'Panduan Bermain — HP / Tablet Android',
+            controls: [
+                'Gerak arah: geser virtual joystick di layar.',
+                'Ketinggian jet: tahan tombol naik / turun yang tersedia.',
+                'Menembak & jet: ketuk tombol tembak, tombol kendaraan, atau tombol JET di dock bawah.',
+                'Layar mendatar: ketuk layar atau tombol Kunci Landscape untuk mengaktifkan mode landscape.'
+            ],
+            tips: [
+                'Jika tampilan terasa sempit di posisi potret, tekan tombol Kunci Landscape di pojok kanan bawah.',
+                'Buka menu Toko, Bangunan, atau Level untuk membeli senjata, potion, dan membangun markas.'
+            ]
+        },
+        ios: {
+            title: 'Panduan Bermain — iPhone / iPad (iOS)',
+            controls: [
+                'Gerak arah: geser virtual joystick di layar.',
+                'Menembak & jet: ketuk tombol tembak, tombol kendaraan, atau tombol JET di dock bawah.',
+                'Layar mendatar: matikan kunci rotasi di Control Center iOS agar tampilan bisa mendatar penuh.'
+            ],
+            tips: [
+                'Ketuk layar sekali sebelum memakai fitur suara (TIRU) agar audio browser aktif.',
+                'Pantau HP, koin, kristal, dan peti harta karun di minimap untuk bertahan melawan Boss.'
+            ]
+        }
+    };
+    return guides[platform] || guides.pc;
+}
 
-const _origToggleAutoAim = toggleAutoAim;
-toggleAutoAim = function() {
-    _origToggleAutoAim();
-    const reticle = document.getElementById('tacticalReticle');
-    const tag = document.getElementById('reticleTag');
-    if (reticle) reticle.classList.toggle('manual', !autoAimEnabled);
-    if (tag) tag.innerText = autoAimEnabled ? 'LOCK' : 'MANUAL';
-};
+function injectGuideModalIfMissing() {
+    if (document.getElementById('guideModal')) return;
 
-const _origAnimate = animate;
-animate = function() {
-    _origAnimate();
-    fpsFrames++;
-    const now = performance.now();
-    if (now - fpsLastTime >= 650) {
-        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
-        fpsFrames = 0;
-        fpsLastTime = now;
-        const fpsEl = document.getElementById('hudFps');
-        if (fpsEl) fpsEl.innerText = `${Math.min(144, Math.max(15, fps))} FPS`;
+    const style = document.createElement('style');
+    style.id = 'guideModalStyle';
+    style.textContent = `
+        #guideModal {
+            position: fixed; inset: 0; z-index: 2500;
+            background: rgba(2, 6, 23, 0.78);
+            display: none; align-items: center; justify-content: center;
+            padding: 16px;
+        }
+        .guide-card {
+            width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
+            background: #0f172a; color: #f8fafc;
+            border: 2px solid #facc15; border-radius: 16px;
+            padding: 18px 20px; box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+        }
+        .guide-tabs { display: flex; gap: 8px; margin: 12px 0 14px; flex-wrap: wrap; }
+        .guide-tab-btn {
+            flex: 1; min-width: 90px; padding: 7px 10px; border-radius: 10px;
+            border: 1.5px solid #475569; background: #1e293b; color: #cbd5e1;
+            font-weight: 700; font-size: 0.85rem; cursor: pointer;
+        }
+        .guide-tab-btn.active {
+            background: #facc15; color: #0f172a; border-color: #facc15;
+        }
+        .guide-close-btn {
+            background: #ef4444; color: #fff; border: none; border-radius: 8px;
+            padding: 4px 12px; font-weight: 800; cursor: pointer;
+        }
+        #guideContent ul { padding-left: 18px; margin: 6px 0 12px; line-height: 1.5; font-size: 0.9rem; }
+        #guideContent li { margin-bottom: 4px; }
+    `;
+    document.head.appendChild(style);
+
+    const modal = document.createElement('div');
+    modal.id = 'guideModal';
+    modal.innerHTML = `
+        <div class="guide-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <h5 id="guideModalTitle" style="margin:0;color:#facc15;font-weight:900;">Panduan Bermain</h5>
+                <button type="button" class="guide-close-btn" onclick="closeGuideModal()">Tutup</button>
+            </div>
+            <div class="guide-tabs">
+                <button type="button" class="guide-tab-btn" data-guide-tab="pc" onclick="renderGuideTab('pc')">💻 PC / Laptop</button>
+                <button type="button" class="guide-tab-btn" data-guide-tab="android" onclick="renderGuideTab('android')">🤖 Android</button>
+                <button type="button" class="guide-tab-btn" data-guide-tab="ios" onclick="renderGuideTab('ios')">🍎 iOS</button>
+            </div>
+            <div id="guideContent"></div>
+        </div>
+    `;
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeGuideModal();
+    });
+    document.body.appendChild(modal);
+}
+
+function renderGuideTab(platform = 'auto') {
+    const activePlatform = platform === 'auto' ? detectGuidePlatform() : platform;
+    const data = getGuidePlatformContent(activePlatform);
+
+    document.querySelectorAll('[data-guide-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.guideTab === activePlatform);
+    });
+
+    const titleEl = document.getElementById('guideModalTitle');
+    if (titleEl) titleEl.innerText = data.title;
+
+    const contentEl = document.getElementById('guideContent');
+    if (contentEl) {
+        const controlsHtml = data.controls.map((item) => `<li>${item}</li>`).join('');
+        const tipsHtml = data.tips.map((item) => `<li>${item}</li>`).join('');
+        contentEl.innerHTML = `
+            <div>
+                <div style="font-weight:800;color:#fbbf24;">Kontrol Utama</div>
+                <ul>${controlsHtml}</ul>
+            </div>
+            <div>
+                <div style="font-weight:800;color:#38bdf8;">Tips Bermain</div>
+                <ul>${tipsHtml}</ul>
+            </div>
+        `;
     }
-    const altEl = document.getElementById('hudAltitude');
-    if (altEl && playerGroup) {
-        const groundY = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
-        const alt = Math.max(0, Math.round(playerGroup.position.y - groundY));
-        altEl.innerText = `ALT ${alt}m`;
+}
+
+function openGuideModal(platform = 'auto') {
+    injectGuideModalIfMissing();
+    resetJoystick();
+    playerState.isPaused = true;
+    const modal = document.getElementById('guideModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        renderGuideTab(platform);
     }
-};
+}
+
+function closeGuideModal() {
+    const modal = document.getElementById('guideModal');
+    if (modal) modal.style.display = 'none';
+
+    const anyOtherModalOpen = ['buildModal', 'levelSelectModal', 'sqlModal', 'genderModal', 'pauseModal'].some((id) => {
+        const el = document.getElementById(id);
+        return el && el.style.display === 'flex';
+    });
+    if (!anyOtherModalOpen && !playerState.isGameOver && !playerState.isVictory) {
+        playerState.isPaused = false;
+    }
+}
+
+function injectGuideDockButton() {
+    const dock = document.querySelector('.hud-bottom-dock');
+    if (!dock || document.getElementById('btnGameGuide')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-btn';
+    btn.id = 'btnGameGuide';
+    btn.onclick = () => openGuideModal('auto');
+    btn.innerHTML = `<div class="dock-icon">📖</div><span>PANDUAN</span>`;
+    dock.appendChild(btn);
+}
+
+injectGuideModalIfMissing();
+injectGuideDockButton();
+
+// =========================================================================
+// FITUR PAUSE / RESUME (Auto-Inject HTML/CSS + Dock Button + Hotkey P/Esc)
+// =========================================================================
+function injectPauseModalIfMissing() {
+    if (document.getElementById('pauseModal')) return;
+
+    const style = document.createElement('style');
+    style.id = 'pauseModalStyle';
+    style.textContent = `
+        #pauseModal {
+            position: fixed; inset: 0; z-index: 2600;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(4px);
+            display: none; align-items: center; justify-content: center;
+            padding: 16px;
+        }
+        .pause-card {
+            width: 100%; max-width: 340px;
+            background: #0f172a; color: #f8fafc;
+            border: 2.5px solid #38bdf8; border-radius: 18px;
+            padding: 22px 20px; text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+        .pause-btn-group {
+            display: flex; flex-direction: column; gap: 10px; margin-top: 16px;
+        }
+        .pause-action-btn {
+            width: 100%; padding: 10px 14px; border-radius: 12px;
+            border: 1.5px solid transparent; font-weight: 800; font-size: 0.92rem;
+            cursor: pointer; transition: transform 0.1s ease;
+        }
+        .pause-action-btn:active { transform: scale(0.97); }
+        .pause-btn-resume { background: linear-gradient(180deg, #22c55e, #16a34a); color: #052e16; }
+        .pause-btn-guide { background: #1e293b; color: #facc15; border-color: #facc15; }
+        .pause-btn-restart { background: #7f1d1d; color: #fee2e2; border-color: #ef4444; }
+    `;
+    document.head.appendChild(style);
+
+    const modal = document.createElement('div');
+    modal.id = 'pauseModal';
+    modal.innerHTML = `
+        <div class="pause-card">
+            <div style="font-size:2.1rem;line-height:1;">⏸️</div>
+            <h4 style="margin:8px 0 4px;color:#38bdf8;font-weight:900;">PERMAINAN DIJEDA</h4>
+            <div style="font-size:0.84rem;color:#94a3b8;">Tekan <b>P</b> atau tombol di bawah untuk melanjutkan.</div>
+            <div class="pause-btn-group">
+                <button type="button" class="pause-action-btn pause-btn-resume" onclick="resumeGameFromPause()">▶️ Lanjut Main</button>
+                <button type="button" class="pause-action-btn pause-btn-guide" onclick="openGuideModal('auto')">📖 Panduan Bermain</button>
+                <button type="button" class="pause-action-btn pause-btn-restart" onclick="closePauseModalOnly(); restartGame();">🔄 Ulang Level</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+}
+
+function updatePauseDockButton() {
+    const btn = document.getElementById('btnPauseGame');
+    if (!btn) return;
+    const isPausedModal = (() => {
+        const m = document.getElementById('pauseModal');
+        return m && m.style.display === 'flex';
+    })();
+    btn.innerHTML = `<div class="dock-icon">${isPausedModal ? '▶️' : '⏸️'}</div><span>${isPausedModal ? 'LANJUT' : 'PAUSE'}</span>`;
+}
+
+function closePauseModalOnly() {
+    const modal = document.getElementById('pauseModal');
+    if (modal) modal.style.display = 'none';
+    updatePauseDockButton();
+}
+
+function pauseGameWithModal() {
+    if (playerState.isGameOver || playerState.isVictory) return;
+    const genderModal = document.getElementById('genderModal');
+    if (genderModal && genderModal.style.display === 'flex') return;
+
+    injectPauseModalIfMissing();
+    resetJoystick();
+    playerState.isPaused = true;
+    const modal = document.getElementById('pauseModal');
+    if (modal) modal.style.display = 'flex';
+    updatePauseDockButton();
+}
+
+function resumeGameFromPause() {
+    closePauseModalOnly();
+    const anyOtherModalOpen = ['buildModal', 'levelSelectModal', 'sqlModal', 'guideModal', 'genderModal'].some((id) => {
+        const el = document.getElementById(id);
+        return el && el.style.display === 'flex';
+    });
+    if (!anyOtherModalOpen && !playerState.isGameOver && !playerState.isVictory) {
+        playerState.isPaused = false;
+    }
+    updatePauseDockButton();
+}
+
+function togglePauseGame() {
+    const modal = document.getElementById('pauseModal');
+    const isOpen = modal && modal.style.display === 'flex';
+    if (isOpen) {
+        resumeGameFromPause();
+    } else {
+        pauseGameWithModal();
+    }
+}
+
+function injectPauseDockButton() {
+    const dock = document.querySelector('.hud-bottom-dock');
+    if (!dock || document.getElementById('btnPauseGame')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-btn';
+    btn.id = 'btnPauseGame';
+    btn.onclick = togglePauseGame;
+    btn.innerHTML = `<div class="dock-icon">⏸️</div><span>PAUSE</span>`;
+    dock.appendChild(btn);
+}
+
+injectPauseModalIfMissing();
+injectPauseDockButton();
