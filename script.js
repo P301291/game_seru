@@ -77,7 +77,105 @@ function playSound(type) {
     } catch (e) {}
 }
 
-window.addEventListener('pointerdown', ensureAudioContext, { passive: true });
+// --- Auto Landscape Lock (Android & iOS Fallback) ---
+let landscapeLocked = false;
+let forceRotatePortrait = false;
+
+function isMobileDevice() {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints && navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+}
+
+function injectLandscapeFallbackStyle() {
+    if (document.getElementById('autoLandscapeStyle')) return;
+    const style = document.createElement('style');
+    style.id = 'autoLandscapeStyle';
+    style.textContent = `
+        #canvasContainer.force-landscape-portrait {
+            position: fixed !important;
+            top: 50% !important;
+            left: 50% !important;
+            width: 100dvh !important;
+            height: 100vw !important;
+            transform: translate(-50%, -50%) rotate(90deg) !important;
+            transform-origin: center center !important;
+        }
+        #landscapePromptBtn {
+            position: fixed;
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            right: calc(16px + env(safe-area-inset-right));
+            z-index: 2000;
+            background: linear-gradient(180deg, #facc15, #ea580c);
+            color: #0f172a;
+            border: 2.5px solid #0f172a;
+            border-radius: 999px;
+            padding: 7px 14px;
+            font-weight: 900;
+            font-size: 0.76rem;
+            box-shadow: 0 3px 0 #0f172a;
+            display: none;
+            cursor: pointer;
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+function updateLandscapeFallback() {
+    const containerEl = document.getElementById('canvasContainer');
+    const promptBtn = document.getElementById('landscapePromptBtn');
+    if (!containerEl) return;
+
+    const isPortraitViewport = window.innerHeight > window.innerWidth;
+    const shouldRotate = isMobileDevice() && isPortraitViewport && !landscapeLocked;
+    forceRotatePortrait = shouldRotate;
+
+    containerEl.classList.toggle('force-landscape-portrait', shouldRotate);
+    if (promptBtn) {
+        promptBtn.style.display = (isMobileDevice() && isPortraitViewport && !landscapeLocked) ? 'block' : 'none';
+    }
+    if (typeof syncViewportSize === 'function') {
+        requestAnimationFrame(syncViewportSize);
+    }
+}
+
+async function requestLandscapeMode(fromGesture = false) {
+    injectLandscapeFallbackStyle();
+    if (!isMobileDevice()) {
+        updateLandscapeFallback();
+        return;
+    }
+
+    if (fromGesture && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) {}
+    }
+
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        try {
+            await screen.orientation.lock('landscape');
+            landscapeLocked = true;
+        } catch (e) {
+            landscapeLocked = false;
+        }
+    }
+    updateLandscapeFallback();
+}
+
+function injectLandscapePromptButton() {
+    if (!isMobileDevice() || document.getElementById('landscapePromptBtn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'landscapePromptBtn';
+    btn.innerText = '🔄 Kunci Landscape';
+    btn.onclick = () => requestLandscapeMode(true);
+    document.body.appendChild(btn);
+}
+
+window.addEventListener('pointerdown', () => {
+    ensureAudioContext();
+    if (isMobileDevice() && !landscapeLocked) {
+        requestLandscapeMode(true);
+    }
+}, { passive: true });
 
 const gameLevels = [
     { level: 1, name: "PARK 1", fullName: "Taman Kota Cerah", difficulty: "Sangat Mudah", color: 0x4ade80, fogColor: 0xbae6fd, enemies: 6, speedMultiplier: 1.0, boss: { name: "Raja Serigala", animal: "wolf", color: 0xd97706, hp: 320, dmg: 12 } },
@@ -141,6 +239,8 @@ let activeCatalogTab = 'weapon';
 let bonusMoveSpeed = 0;
 let lastShotAt = 0;
 let currentBoss = null;
+let autoAimEnabled = true;
+let lastFacingAngle = 0;
 
 // --- Tekstur Prosedural Realistis ---
 function makePatternTexture(baseHex, lineHex, mode = 'brick', repeatX = 2, repeatY = 2) {
@@ -301,7 +401,6 @@ let lastMimicAt = 0;
 let isSpeakingMimic = false;
 let restartMicTimer = null;
 
-// --- Efek Teriakan Kesakitan Musuh / Boss ---
 const activeEnemyBubbles = [];
 let enemyScreamCooldownUntil = 0;
 
@@ -689,6 +788,7 @@ buildEnvironmentForLevel(currentLevelData);
 let playerGroup = createCharacterMesh('male', 'player'); playerGroup.position.set(0, 0, 0); scene.add(playerGroup);
 let shibaPet = createShibaPet(); shibaPet.position.set(2.4, 0, -1.2); scene.add(shibaPet);
 injectVoiceDockButton();
+injectLandscapePromptButton();
 setupVoiceRecognition();
 
 function callPet() { shibaPet.position.set(playerGroup.position.x + 2.2, playerGroup.position.y, playerGroup.position.z - 1.0); playSound('coin'); showToast("Guk! Shiba Inu mendekat!"); }
@@ -1286,28 +1386,94 @@ function interactVehicle() {
     } else { playerState.mode = 'walk'; playerState.activeVehicle = null; if (badge) badge.innerHTML = `<i class="bi bi-person-walking"></i> Jalan Kaki`; }
 }
 
+function toggleAutoAim() {
+    autoAimEnabled = !autoAimEnabled;
+    const icon = document.getElementById('aimIcon');
+    const label = document.getElementById('aimLabel');
+    if (icon) icon.innerText = autoAimEnabled ? '🎯' : '➡️';
+    if (label) label.innerText = autoAimEnabled ? 'LOCK' : 'LURUS';
+    playSound('coin');
+    showToast(autoAimEnabled ? 'Bidik Otomatis (Lock Target) aktif' : 'Bidik Manual Lurus aktif');
+}
+
+function getStraightAimDirection(originPos, fallbackYaw) {
+    const forward = new THREE.Vector3(Math.sin(fallbackYaw), 0, Math.cos(fallbackYaw)).normalize();
+    if (!autoAimEnabled) return forward;
+
+    let bestTarget = null;
+    let bestScore = Infinity;
+    const candidates = [...enemies];
+    if (currentBoss && currentBoss.userData.hp > 0) candidates.push(currentBoss);
+
+    for (const obj of candidates) {
+        const toObj = new THREE.Vector3().subVectors(obj.position, originPos);
+        toObj.y = 0;
+        const dist = toObj.length();
+        if (dist < 1 || dist > 85) continue;
+
+        const dir = toObj.clone().normalize();
+        const align = forward.dot(dir);
+        if (align > 0.25) {
+            const score = dist * (1.35 - align);
+            if (score < bestScore) {
+                bestScore = score;
+                bestTarget = obj;
+            }
+        }
+    }
+
+    if (!bestTarget) return forward;
+    const targetCenter = bestTarget.position.clone().add(new THREE.Vector3(0, bestTarget === currentBoss ? 2.4 : 1.5, 0));
+    const aimDir = new THREE.Vector3().subVectors(targetCenter, originPos);
+    if (aimDir.lengthSq() < 0.001) return forward;
+
+    playerGroup.rotation.y = Math.atan2(aimDir.x, aimDir.z);
+    lastFacingAngle = playerGroup.rotation.y;
+    return aimDir.normalize();
+}
+
 function shootBullet() {
     if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
-    const now = performance.now(), cooldown = playerState.weaponType === 'bomb' ? 360 : 140;
-    if (now - lastShotAt < cooldown) return; lastShotAt = now;
-    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), playerGroup.rotation.y);
-    const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+    const now = performance.now(), cooldown = playerState.weaponType === 'bomb' ? 340 : 130;
+    if (now - lastShotAt < cooldown) return;
+    lastShotAt = now;
+
+    const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+    const baseYaw = playerGroup.rotation.y || lastFacingAngle;
+    const aimDir = getStraightAimDirection(startPos, baseYaw);
+
     playSound(playerState.weaponType === 'bomb' ? 'bomb' : 'shoot');
-    (playerState.weaponType === 'shotgun' ? [-0.18, 0, 0.18] : [0]).forEach(ang => {
-        const dir = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang);
-        const b = new THREE.Mesh(new THREE.SphereGeometry(playerState.weaponType === 'bomb' ? 0.55 : 0.32, 8, 8), new THREE.MeshBasicMaterial({ color: playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047 }));
-        b.position.copy(startPos); b.userData = { dir, life: 60, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
+    (playerState.weaponType === 'shotgun' ? [-0.12, 0, 0.12] : [0]).forEach(ang => {
+        const dir = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
+        const b = new THREE.Mesh(
+            new THREE.SphereGeometry(playerState.weaponType === 'bomb' ? 0.55 : 0.32, 8, 8),
+            new THREE.MeshBasicMaterial({ color: playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047 })
+        );
+        b.position.copy(startPos).addScaledVector(dir, 1.1);
+        b.userData = { dir, life: 75, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
         scene.add(b); bullets.push(b);
     });
 }
 
 function syncViewportSize() {
-    const w = Math.max(container.clientWidth, 320), h = Math.max(container.clientHeight, 320), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let w, h;
+    if (forceRotatePortrait) {
+        w = Math.max(window.innerHeight, 320);
+        h = Math.max(window.innerWidth, 320);
+    } else {
+        w = Math.max(container.clientWidth, 320);
+        h = Math.max(container.clientHeight, 320);
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h, false);
     if (minimapCanvas && ctxMap) { minimapCanvas.width = 82 * dpr; minimapCanvas.height = 82 * dpr; ctxMap.setTransform(dpr, 0, 0, dpr, 0, 0); }
 }
-window.addEventListener('resize', syncViewportSize);
-window.addEventListener('orientationchange', () => setTimeout(syncViewportSize, 150));
+window.addEventListener('resize', updateLandscapeFallback);
+window.addEventListener('orientationchange', () => setTimeout(requestLandscapeMode, 160));
+if (screen.orientation && typeof screen.orientation.addEventListener === 'function') {
+    screen.orientation.addEventListener('change', () => setTimeout(updateLandscapeFallback, 120));
+}
+requestLandscapeMode(false);
 syncViewportSize();
 
 function animate() {
@@ -1348,6 +1514,7 @@ function animate() {
         const nextX = playerGroup.position.x + moveX, nextZ = playerGroup.position.z + moveZ;
         if (!(playerState.mode === 'walk' && collisionBoxes.some(box => Math.hypot(nextX - box.x, nextZ - box.z) < box.r))) { playerGroup.position.x = nextX; playerGroup.position.z = nextZ; }
         playerGroup.rotation.y = Math.atan2(moveX, moveZ);
+        lastFacingAngle = playerGroup.rotation.y;
         if (playerState.mode === 'walk') {
             playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z); walkCycle += 0.3;
             playerGroup.getObjectByName("leftLegGroup").rotation.x = Math.sin(walkCycle) * 0.6;
@@ -1385,8 +1552,8 @@ function animate() {
     }
 
     for (let i = bullets.length - 1; i >= 0; i--) {
-        const b = bullets[i]; b.position.addScaledVector(b.userData.dir, 1.0); b.userData.life--; let hit = false;
-        if (currentBoss && currentBoss.userData.hp > 0 && b.position.distanceTo(currentBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 4.5) {
+        const b = bullets[i]; b.position.addScaledVector(b.userData.dir, 1.35); b.userData.life--; let hit = false;
+        if (currentBoss && currentBoss.userData.hp > 0 && b.position.distanceTo(currentBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 5.4) {
             currentBoss.userData.hp -= b.userData.damage; spawnExplosionEffect(b.position, 0xfacc15, b.userData.isBomb ? 20 : 6);
             if (b.userData.isBomb) playSound('explosion');
             if (currentBoss.userData.hp <= 0) {
@@ -1403,7 +1570,7 @@ function animate() {
         }
         if (!hit) {
             for (let j = enemies.length - 1; j >= 0; j--) {
-                if (b.position.distanceTo(enemies[j].position) < 1.8) {
+                if (b.position.distanceTo(enemies[j].position.clone().add(new THREE.Vector3(0, 1.4, 0))) < 2.6) {
                     if (b.userData.isBomb) {
                         spawnExplosionEffect(b.position, 0xf97316, 22); playSound('explosion');
                         for (let k = enemies.length - 1; k >= 0; k--) {
@@ -1469,6 +1636,7 @@ function animate() {
 animate();
 
 function selectGender(gender) {
+    requestLandscapeMode(true);
     playerState.gender = gender;
     scene.remove(playerGroup);
     playerGroup = createCharacterMesh(gender, 'player');

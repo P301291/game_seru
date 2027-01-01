@@ -15,27 +15,30 @@
 <div id="canvasContainer">
     <canvas id="threeCanvas"></canvas>
 
-    <!-- Header Atas Tengah: Judul Level, HP Raja & Banner Misi -->
+    <!-- Header Atas Tengah: Judul Level, HP Raja (ringkas) & Banner Misi -->
     <div class="hud-center-top">
-        <div class="level-title-pill">
-            <span id="hudLocationName">PARK 1</span> <span class="sun-icon">☀️</span>
-        </div>
-        <div id="bossHudBox" class="boss-hud-box" style="display:none;">
-            <div class="d-flex justify-content-between align-items-center">
-                <span id="bossNameLabel" class="boss-name">👑 RAJA HEWAN</span>
-                <span id="bossHpText" class="boss-hp-text">0/0</span>
+        <div class="top-status-row">
+            <div class="level-title-pill">
+                <span id="hudLocationName">PARK 1</span> <span class="sun-icon">☀️</span>
             </div>
-            <div class="boss-bar-track">
-                <div id="bossHpBar" class="boss-bar-fill" style="width:100%;"></div>
+            <div id="bossHudBox" class="boss-hud-box" style="display:none;">
+                <div class="boss-hud-head">
+                    <span id="bossNameLabel" class="boss-name">👑 RAJA</span>
+                    <span id="bossHpText" class="boss-hp-text">0/0</span>
+                </div>
+                <div class="boss-bar-track">
+                    <div id="bossHpBar" class="boss-bar-fill" style="width:100%;"></div>
+                </div>
             </div>
         </div>
+
         <div class="mission-banner" id="missionBanner">
             <div class="mission-icon">🎒</div>
             <div class="mission-text">
-                <div class="mission-step" id="missionStep">LANGKAH 1 DARI 5:</div>
-                <div class="mission-desc" id="missionDesc">KALAHKAN MUSUH & RAJA HEWAN BUAS</div>
+                <div class="mission-step" id="missionStep">LANGKAH 1/5</div>
+                <div class="mission-desc" id="missionDesc">KALAHKAN MUSUH & RAJA</div>
             </div>
-            <button type="button" class="btn-skip" onclick="openLevelSelect()">PILIH LEVEL</button>
+            <button type="button" class="btn-skip" onclick="openLevelSelect()">LEVEL</button>
             <button type="button" class="btn-mission-close" title="Sembunyikan Banner Misi" aria-label="Tutup Banner Misi" onclick="toggleMissionBanner(false)">✕</button>
         </div>
     </div>
@@ -60,8 +63,8 @@
 
         <div class="mini-status-pills">
             <div class="status-chip hp-chip"><i class="bi bi-heart-fill"></i> <span id="hudHp">100/100</span></div>
-            <div class="status-chip enemy-chip"><i class="bi bi-crosshair"></i> <span id="hudEnemies">7</span> Musuh</div>
-            <div class="status-chip mode-chip" id="vehicleStatusBadge"><i class="bi bi-person-walking"></i> Jalan Kaki</div>
+            <div class="status-chip enemy-chip"><i class="bi bi-crosshair"></i> <span id="hudEnemies">7</span></div>
+            <div class="status-chip mode-chip" id="vehicleStatusBadge"><i class="bi bi-person-walking"></i> Jalan</div>
         </div>
     </div>
 
@@ -71,47 +74,51 @@
             <canvas id="minimapCanvas"></canvas>
         </div>
 
-        <button class="side-menu-btn" onclick="openBuildMenu('shop')">
+        <button type="button" class="side-menu-btn" onclick="openBuildMenu('shop')">
             <div class="side-icon bg-red">🧺</div>
             <span>SHOP</span>
         </button>
-        <button class="side-menu-btn" onclick="openBuildMenu('house')">
+        <button type="button" class="side-menu-btn" onclick="openBuildMenu('house')">
             <div class="side-icon bg-blue">🏠</div>
             <span>BANGUN</span>
         </button>
-        <button class="side-menu-btn" onclick="openBuildMenu('farm')">
+        <button type="button" class="side-menu-btn" onclick="openBuildMenu('farm')">
             <div class="side-icon bg-gold">🌾</div>
             <span>KEBUN</span>
         </button>
-        <button class="side-menu-btn" onclick="interactVehicle()">
+        <button type="button" class="side-menu-btn" onclick="interactVehicle()">
             <div class="side-icon bg-amber">✈️</div>
             <span>PESAWAT</span>
         </button>
-        <button class="side-menu-btn" onclick="toggleSqlModal()">
+        <button type="button" class="side-menu-btn" onclick="toggleSqlModal()">
             <div class="side-icon bg-slate">⚙️</div>
-            <span>LOG SQL</span>
+            <span>SQL</span>
         </button>
     </div>
 
     <!-- Bawah Tengah: Dock Ikon Aksi -->
     <div class="hud-bottom-dock">
-        <button class="dock-btn" onclick="openBuildMenu('weapon')">
+        <button type="button" class="dock-btn" onclick="openBuildMenu('weapon')">
             <div class="dock-icon">🎒</div>
             <span id="hudWeapon">Pistol</span>
         </button>
-        <button class="dock-btn" onclick="callPet()">
+        <button type="button" class="dock-btn" onclick="callPet()">
             <div class="dock-icon">🐕</div>
             <span>SHIBA</span>
         </button>
-        <button class="dock-btn" onclick="shootBullet()">
+        <button type="button" class="dock-btn" onclick="shootBullet()">
             <div class="dock-icon shoot-glow">🔫</div>
             <span>TEMBAK</span>
         </button>
-        <button class="dock-btn" onclick="openLevelSelect()">
+        <button type="button" class="dock-btn" onclick="toggleAutoAim()">
+            <div class="dock-icon" id="aimIcon">🎯</div>
+            <span id="aimLabel">LOCK</span>
+        </button>
+        <button type="button" class="dock-btn" onclick="openLevelSelect()">
             <div class="dock-icon upgrade-arrow">⬆️</div>
             <span>LEVEL</span>
         </button>
-        <button class="dock-btn" id="btnShowMission" onclick="toggleMissionBanner(true)" style="display:none;">
+        <button type="button" class="dock-btn" id="btnShowMission" onclick="toggleMissionBanner(true)" style="display:none;">
             <div class="dock-icon">📜</div>
             <span>MISI</span>
         </button>
@@ -129,12 +136,12 @@
             <h2 class="game-modal-title">Pilih Pahlawan Anda</h2>
             <p class="text-white-50 small mb-4">Karakter 3D bergaya petualangan lengkap dengan Shiba Inu pendamping:</p>
             <div class="d-flex gap-4 flex-wrap justify-content-center">
-                <button class="char-select-card" onclick="selectGender('male')">
+                <button type="button" class="char-select-card" onclick="selectGender('male')">
                     <div class="fs-1">👦</div>
                     <div class="fw-bold mt-2">Petualang Pria</div>
                     <small>Rambut Cokelat & Jaket Hitam</small>
                 </button>
-                <button class="char-select-card female" onclick="selectGender('female')">
+                <button type="button" class="char-select-card female" onclick="selectGender('female')">
                     <div class="fs-1">👧</div>
                     <div class="fw-bold mt-2">Petualang Wanita</div>
                     <small>Pita Merah & Jaket Pink</small>
@@ -150,7 +157,7 @@
             <h2 class="game-modal-title text-warning">Pilih Level & Lokasi Arena</h2>
             <p class="text-light small mb-3">Setiap level memiliki Raja Hewan Buas & jumlah musuh berbeda:</p>
             <div class="d-flex gap-3 flex-wrap justify-content-center px-2" style="max-width: 950px; max-height: 56vh; overflow-y: auto;" id="levelContainer"></div>
-            <button class="btn-skip mt-3" onclick="closeLevelSelect()">Tutup</button>
+            <button type="button" class="btn-skip mt-3" onclick="closeLevelSelect()">Tutup</button>
         </div>
     </div>
 
@@ -174,7 +181,7 @@
             </div>
 
             <div class="catalog-grid" id="buildOptionsContainer"></div>
-            <button class="btn-skip mt-3" onclick="closeBuildModal()">Tutup / Batal</button>
+            <button type="button" class="btn-skip mt-3" onclick="closeBuildModal()">Tutup / Batal</button>
         </div>
     </div>
 
@@ -187,7 +194,7 @@
                 -- Menunggu perintah simpan progres level...<br>
                 SELECT * FROM player_progress WHERE level = 1;
             </div>
-            <button class="btn-skip mt-3" onclick="toggleSqlModal()">Tutup</button>
+            <button type="button" class="btn-skip mt-3" onclick="toggleSqlModal()">Tutup</button>
         </div>
     </div>
 
@@ -198,10 +205,10 @@
         <div class="badge bg-success fs-6 px-4 py-2 mb-3" id="victoryBonus">Bonus +150 Gold</div>
         <p class="text-info small mb-4" id="victoryCountdown">Siap lanjut ke level berikutnya...</p>
         <div class="d-flex gap-3 flex-wrap justify-content-center">
-            <button class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark shadow" id="btnNextLevel" onclick="advanceToNextLevel()">
+            <button type="button" class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark shadow" id="btnNextLevel" onclick="advanceToNextLevel()">
                 Lanjut ke Level Berikutnya
             </button>
-            <button class="btn btn-outline-light btn-lg rounded-pill px-4 fw-bold" onclick="openLevelSelect()">Pilih Level</button>
+            <button type="button" class="btn btn-outline-light btn-lg rounded-pill px-4 fw-bold" onclick="openLevelSelect()">Pilih Level</button>
         </div>
     </div>
 
@@ -209,7 +216,7 @@
     <div id="gameOverScreen" class="game-over-screen">
         <h1 class="game-modal-title text-white" style="font-size: clamp(2rem, 6vw, 3.5rem);">GAME OVER</h1>
         <p class="text-light fs-5 mb-4 text-center px-3">Karakter Anda gugur dalam pertempuran!</p>
-        <button class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-danger shadow" onclick="restartGame()">
+        <button type="button" class="btn btn-light btn-lg rounded-pill px-5 fw-bold text-danger shadow" onclick="restartGame()">
             Coba Lagi / Respawn
         </button>
     </div>
