@@ -7,7 +7,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style_6.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
 <body>
@@ -36,7 +36,7 @@
             <div class="mission-icon">🎒</div>
             <div class="mission-text">
                 <div class="mission-step" id="missionStep">LANGKAH 1/5</div>
-                <div class="mission-desc" id="missionDesc">KALAHKAN MUSUH & RAJA</div>
+                <div class="mission-desc" id="missionDesc">KALAHKAN MUSUH, BUKA PETI & RAJA</div>
             </div>
             <button type="button" class="btn-skip" onclick="openLevelSelect()">LEVEL</button>
             <button type="button" class="btn-mission-close" title="Sembunyikan Banner Misi" aria-label="Tutup Banner Misi" onclick="toggleMissionBanner(false)">✕</button>
@@ -56,9 +56,15 @@
             </div>
         </div>
 
-        <div class="gold-display">
-            <div class="coin-icon">$</div>
-            <span id="hudGold">350</span>
+        <div class="gold-row">
+            <div class="gold-display">
+                <div class="coin-icon">$</div>
+                <span id="hudGold">350</span>
+            </div>
+            <div class="score-display" title="Total Poin / Skor">
+                <span>⭐</span>
+                <span id="hudScore">0</span>
+            </div>
         </div>
 
         <div class="mini-status-pills">
@@ -70,8 +76,12 @@
 
     <!-- Kanan Atas: Minimap + Menu Vertikal -->
     <div class="hud-right-menu">
-        <div id="minimapContainer" title="Radar Minimap">
+        <div id="minimapContainer" title="Radar Minimap (Merah: Musuh, Emas: Harta Karun, Pink: Kado Misteri)">
             <canvas id="minimapCanvas"></canvas>
+        </div>
+        <div class="minimap-legend" aria-hidden="true">
+            <span><i class="dot-chest"></i>Peti</span>
+            <span><i class="dot-gift"></i>Kado</span>
         </div>
 
         <button type="button" class="side-menu-btn" onclick="openBuildMenu('shop')">
@@ -96,7 +106,7 @@
         </button>
     </div>
 
-    <!-- Bawah Tengah: Dock Ikon Aksi -->
+    <!-- Bawah Tengah: Dock Ikon Aksi (btnVoiceMimic di-inject otomatis oleh script_11.js) -->
     <div class="hud-bottom-dock">
         <button type="button" class="dock-btn" onclick="openBuildMenu('weapon')">
             <div class="dock-icon">🎒</div>
@@ -155,7 +165,7 @@
         <div class="modal-card-shell position-relative">
             <button type="button" class="modal-close-x" aria-label="Tutup" onclick="closeLevelSelect()">✕</button>
             <h2 class="game-modal-title text-warning">Pilih Level & Lokasi Arena</h2>
-            <p class="text-light small mb-3">Setiap level memiliki Raja Hewan Buas & jumlah musuh berbeda:</p>
+            <p class="text-light small mb-3">Setiap level memiliki Raja Hewan Buas, Peti Harta Karun, Kado Misteri & jumlah musuh berbeda:</p>
             <div class="d-flex gap-3 flex-wrap justify-content-center px-2" style="max-width: 950px; max-height: 56vh; overflow-y: auto;" id="levelContainer"></div>
             <button type="button" class="btn-skip mt-3" onclick="closeLevelSelect()">Tutup</button>
         </div>
@@ -202,7 +212,7 @@
     <div id="victoryScreen" class="victory-screen">
         <h1 class="game-modal-title text-warning" style="font-size: clamp(2rem, 6vw, 3.4rem);">SELAMAT ANDA MENANG!</h1>
         <p class="text-light fs-5 mb-2 text-center px-3" id="victorySubtitle">Musuh dan Raja Hewan Buas berhasil dikalahkan!</p>
-        <div class="badge bg-success fs-6 px-4 py-2 mb-3" id="victoryBonus">Bonus +150 Gold</div>
+        <div class="badge bg-success fs-6 px-4 py-2 mb-3" id="victoryBonus">Bonus +150 Gold & +300 Poin</div>
         <p class="text-info small mb-4" id="victoryCountdown">Siap lanjut ke level berikutnya...</p>
         <div class="d-flex gap-3 flex-wrap justify-content-center">
             <button type="button" class="btn btn-warning btn-lg rounded-pill px-5 fw-bold text-dark shadow" id="btnNextLevel" onclick="advanceToNextLevel()">
@@ -240,6 +250,6 @@
     </div>
 </div>
 
-<script src="script.js"></script>
+<script src="script_11.js"></script>
 </body>
 </html>
