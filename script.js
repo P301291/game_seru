@@ -241,6 +241,7 @@ let lastShotAt = 0;
 let currentBoss = null;
 let autoAimEnabled = true;
 let lastFacingAngle = 0;
+const frameClock = new THREE.Clock();
 
 // --- Tekstur Prosedural Realistis ---
 function makePatternTexture(baseHex, lineHex, mode = 'brick', repeatX = 2, repeatY = 2) {
@@ -819,6 +820,269 @@ createStandardPlane(32, -24, 0x3b82f6, "Jet Tempur Alpha");
 const bullets = [], enemyBullets = [];
 let enemies = [];
 
+/* =========================================================================
+ * ENEMY AIR SQUADRONS (Pesawat Musuh Berpilot) - Terhubung ke script_10.js
+ * ========================================================================= */
+const EnemyAirSystem = (() => {
+    const airPlanes = [];
+    const enemyProjectiles = [];
+    let sceneRef = null;
+    let currentLevel = 1;
+    let spawnTimer = 0;
+    let respawnsDone = 0;
+
+    const geoBody = new THREE.BoxGeometry(1.6, 0.82, 4.2);
+    const geoWing = new THREE.BoxGeometry(7.4, 0.22, 1.5);
+    const geoTail = new THREE.BoxGeometry(2.8, 0.2, 0.85);
+    const geoProp = new THREE.BoxGeometry(2.4, 0.16, 0.28);
+    const geoBullet = new THREE.SphereGeometry(0.34, 6, 6);
+
+    const matHull = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 });
+    const matTrim = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+    const matProp = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const matBullet = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const matPilotSkin = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5 });
+    const matPilotHelmet = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 });
+    const matGoggle = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    function createPilotMesh() {
+        const pilot = new THREE.Group();
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.65), matPilotHelmet);
+        torso.position.set(0, 0.12, -0.15);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.56, 0.62), matPilotSkin);
+        head.position.set(0, 0.62, -0.15);
+        const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.26, 0.7), matPilotHelmet);
+        helmet.position.set(0, 0.88, -0.15);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.1), matGoggle);
+        visor.position.set(0, 0.65, 0.17);
+        pilot.add(torso, head, helmet, visor);
+        return pilot;
+    }
+
+    function createPlaneMesh() {
+        const group = new THREE.Group();
+        const body = new THREE.Mesh(geoBody, matHull); body.castShadow = true; group.add(body);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.28, 1.4), matTrim);
+        stripe.position.set(0, 0.36, 0); group.add(stripe);
+
+        const wing = new THREE.Mesh(geoWing, matHull);
+        wing.position.set(0, 0.12, 0.2); wing.castShadow = true; group.add(wing);
+
+        const tail = new THREE.Mesh(geoTail, matTrim);
+        tail.position.set(0, 0.52, -1.85); group.add(tail);
+
+        const prop = new THREE.Mesh(geoProp, matProp);
+        prop.position.set(0, 0, 2.25); group.add(prop);
+
+        const pilot = createPilotMesh();
+        pilot.position.set(0, 0.58, 0.15);
+        group.add(pilot);
+
+        group.userData.prop = prop;
+        group.userData.pilot = pilot;
+        return group;
+    }
+
+    function clearAll() {
+        while (airPlanes.length) {
+            const p = airPlanes.pop();
+            if (sceneRef && p.mesh) sceneRef.remove(p.mesh);
+        }
+        while (enemyProjectiles.length) {
+            const b = enemyProjectiles.pop();
+            if (sceneRef && b.mesh) sceneRef.remove(b.mesh);
+        }
+        spawnTimer = 0;
+        respawnsDone = 0;
+    }
+
+    function spawnPlane(index = 0) {
+        if (!sceneRef) return;
+        const mesh = createPlaneMesh();
+        const angle = (index * Math.PI * 0.85) + Math.random() * 0.4;
+        const radius = 32 + Math.random() * 24;
+        const altitude = 12 + Math.min(currentLevel * 1.4, 10) + Math.random() * 4;
+
+        mesh.position.set(Math.cos(angle) * radius, altitude, Math.sin(angle) * radius);
+        sceneRef.add(mesh);
+
+        const maxHp = 65 + currentLevel * 25;
+        airPlanes.push({
+            id: `air_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            mesh,
+            hp: maxHp,
+            maxHp,
+            orbitAngle: angle,
+            orbitRadius: radius,
+            altitude,
+            speed: 0.34 + Math.min(currentLevel * 0.03, 0.22),
+            fireCooldown: 1.8 + Math.random() * 1.5,
+            hitFlash: 0
+        });
+    }
+
+    function initForLevel(sceneObj, level = 1) {
+        sceneRef = sceneObj;
+        currentLevel = Math.max(1, Number(level) || 1);
+        clearAll();
+
+        // Level 1-2: 2 pesawat, Level 3-5: 3 pesawat, Level 6-8: 4 pesawat
+        const targetCount = currentLevel <= 2 ? 2 : Math.min(1 + Math.ceil(currentLevel / 2), 4);
+        for (let i = 0; i < targetCount; i++) spawnPlane(i);
+
+        appendGameLog(`✈️ ${targetCount} pilot musuh naik pesawat dan patroli di udara!`);
+    }
+
+    function fireAtPlayer(plane, playerPos) {
+        if (!sceneRef) return;
+        const start = plane.mesh.position.clone();
+        const dir = playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)).sub(start);
+        const dist = dir.length();
+        if (dist > 140 || dist < 1) return;
+        dir.normalize();
+
+        const mesh = new THREE.Mesh(geoBullet, matBullet);
+        mesh.position.copy(start);
+        sceneRef.add(mesh);
+
+        enemyProjectiles.push({
+            mesh,
+            vel: dir.multiplyScalar(30),
+            damage: 6 + Math.min(currentLevel * 2, 14),
+            life: 3.6
+        });
+    }
+
+    function damagePlane(plane, amount) {
+        plane.hp -= amount;
+        plane.hitFlash = 0.14;
+        if (plane.hp <= 0) {
+            const idx = airPlanes.indexOf(plane);
+            if (idx !== -1) airPlanes.splice(idx, 1);
+            if (sceneRef && plane.mesh) {
+                triggerEnemyDefeatScream(plane.mesh, false);
+                spawnExplosionEffect(plane.mesh.position, 0xf97316, 24);
+                sceneRef.remove(plane.mesh);
+            }
+            playSound('explosion');
+
+            const goldReward = 45 + currentLevel * 15;
+            const scoreReward = 120 + currentLevel * 40;
+            playerState.gold += goldReward;
+            playerState.score += scoreReward;
+            updateHUD();
+            showToast(`✈️ Pilot musuh jatuh! +${goldReward} Gold & +${scoreReward} Poin`);
+            appendGameLog(`Pilot pesawat musuh ditembak jatuh (+${goldReward} Gold, +${scoreReward} Poin).`);
+            return true;
+        }
+        return false;
+    }
+
+    function update(dt) {
+        const delta = Math.min(Math.max(dt || 0.016, 0), 0.05);
+        const playerPos = playerGroup ? playerGroup.position : new THREE.Vector3(0, 0, 0);
+
+        for (let i = airPlanes.length - 1; i >= 0; i--) {
+            const p = airPlanes[i];
+            p.orbitAngle += p.speed * delta;
+
+            const targetX = Math.cos(p.orbitAngle) * p.orbitRadius;
+            const targetZ = Math.sin(p.orbitAngle) * p.orbitRadius;
+            const bobY = p.altitude + Math.sin(p.orbitAngle * 2.5) * 1.8;
+
+            const prevPos = p.mesh.position.clone();
+            p.mesh.position.lerp(new THREE.Vector3(targetX, bobY, targetZ), Math.min(1, delta * 3.2));
+
+            const moveDir = p.mesh.position.clone().sub(prevPos);
+            if (moveDir.lengthSq() > 0.0001) {
+                p.mesh.lookAt(p.mesh.position.clone().add(moveDir));
+                p.mesh.rotateZ(-0.32);
+            }
+
+            if (p.mesh.userData.prop) p.mesh.userData.prop.rotation.z += delta * 36;
+            p.mesh.scale.setScalar(p.hitFlash > 0 ? 1.1 : 1.0);
+            if (p.hitFlash > 0) p.hitFlash -= delta;
+
+            p.fireCooldown -= delta;
+            if (p.fireCooldown <= 0) {
+                fireAtPlayer(p, playerPos);
+                p.fireCooldown = Math.max(1.8, 3.5 - currentLevel * 0.18) + Math.random() * 1.1;
+            }
+        }
+
+        if (currentLevel >= 3 && airPlanes.length === 0 && respawnsDone < 2) {
+            spawnTimer += delta;
+            if (spawnTimer > 14) {
+                spawnTimer = 0;
+                respawnsDone++;
+                spawnPlane(respawnsDone);
+                appendGameLog('✈️ Skuadron pilot pesawat musuh baru masuk arena!');
+            }
+        }
+
+        for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+            const b = enemyProjectiles[i];
+            b.life -= delta;
+            b.mesh.position.addScaledVector(b.vel, delta);
+
+            const hitDist = b.mesh.position.distanceTo(playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)));
+            if (hitDist < 2.3) {
+                reducePlayerHp(b.damage);
+                sceneRef.remove(b.mesh);
+                enemyProjectiles.splice(i, 1);
+                continue;
+            }
+            if (b.life <= 0 || b.mesh.position.y <= 0.2) {
+                sceneRef.remove(b.mesh);
+                enemyProjectiles.splice(i, 1);
+            }
+        }
+    }
+
+    function checkPlayerBullets(bulletsArray) {
+        if (!Array.isArray(bulletsArray) || airPlanes.length === 0) return;
+        for (let i = bulletsArray.length - 1; i >= 0; i--) {
+            const b = bulletsArray[i];
+            if (!b || !b.position) continue;
+
+            for (let j = airPlanes.length - 1; j >= 0; j--) {
+                const plane = airPlanes[j];
+                if (b.position.distanceTo(plane.mesh.position) < 4.5) {
+                    const dmg = (b.userData && b.userData.damage) || playerState.weaponDmg || 25;
+                    damagePlane(plane, dmg);
+                    if (sceneRef) sceneRef.remove(b);
+                    bulletsArray.splice(i, 1);
+                    break;
+                }
+            }
+        }
+    }
+
+    function getCandidates() {
+        return airPlanes.map(p => p.mesh);
+    }
+
+    function drawOnMinimap(ctx, cx, cy, scale, playerPos) {
+        if (!ctx || airPlanes.length === 0) return;
+        ctx.save();
+        for (const p of airPlanes) {
+            const dx = (p.mesh.position.x - playerPos.x) * scale;
+            const dz = (p.mesh.position.z - playerPos.z) * scale;
+            ctx.beginPath();
+            ctx.arc(cx + dx, cy + dz, 4.4, 0, Math.PI * 2);
+            ctx.fillStyle = '#fb923c';
+            ctx.fill();
+            ctx.lineWidth = 1.4;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    return { initForLevel, update, checkPlayerBullets, getCandidates, drawOnMinimap, getCount: () => airPlanes.length, clearAll };
+})();
+
 function spawnBossForLevel(levelObj) {
     if (currentBoss) { scene.remove(currentBoss); currentBoss = null; }
     const cfg = levelObj.boss;
@@ -849,7 +1113,9 @@ function spawnEnemiesForLevel(count) {
         enemy.userData = { hp: 50 + (currentLevelData.level * 15), shootCooldown: 50 + Math.random() * 80 };
         scene.add(enemy); enemies.push(enemy);
     }
-    spawnBossForLevel(currentLevelData); updateHUD();
+    spawnBossForLevel(currentLevelData);
+    EnemyAirSystem.initForLevel(scene, currentLevelData.level);
+    updateHUD();
 }
 spawnEnemiesForLevel(currentLevelData.enemies);
 
@@ -1027,6 +1293,7 @@ function renderMinimap() {
         const dx = (e.position.x - playerGroup.position.x) * scale, dz = (e.position.z - playerGroup.position.z) * scale;
         if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 3, 0, Math.PI * 2); ctxMap.fill(); }
     });
+    EnemyAirSystem.drawOnMinimap(ctxMap, center, center, scale, playerGroup.position);
     ctxMap.fillStyle = '#f59e0b';
     treasureChests.forEach(c => {
         const dx = (c.mesh.position.x - playerGroup.position.x) * scale, dz = (c.mesh.position.z - playerGroup.position.z) * scale;
@@ -1482,7 +1749,7 @@ function selectLevel(lvlNum) {
     buildEnvironmentForLevel(currentLevelData); spawnEnemiesForLevel(currentLevelData.enemies);
     spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18);
     playSound('coin'); closeLevelSelect();
-    showToast(`${currentLevelData.name} — Lawan ${currentLevelData.boss.name}!`);
+    showToast(`${currentLevelData.name} — Lawan ${currentLevelData.boss.name} & Pilot Pesawat Musuh!`);
 }
 
 const keys = { w: false, a: false, s: false, d: false, space: false, shift: false };
@@ -1564,18 +1831,18 @@ function getStraightAimDirection(originPos, fallbackYaw) {
 
     let bestTarget = null;
     let bestScore = Infinity;
-    const candidates = [...enemies];
+    const candidates = [...enemies, ...EnemyAirSystem.getCandidates()];
     if (currentBoss && currentBoss.userData.hp > 0) candidates.push(currentBoss);
 
     for (const obj of candidates) {
         const toObj = new THREE.Vector3().subVectors(obj.position, originPos);
         toObj.y = 0;
         const dist = toObj.length();
-        if (dist < 1 || dist > 85) continue;
+        if (dist < 1 || dist > 95) continue;
 
         const dir = toObj.clone().normalize();
         const align = forward.dot(dir);
-        if (align > 0.25) {
+        if (align > 0.22) {
             const score = dist * (1.35 - align);
             if (score < bestScore) {
                 bestScore = score;
@@ -1585,7 +1852,8 @@ function getStraightAimDirection(originPos, fallbackYaw) {
     }
 
     if (!bestTarget) return forward;
-    const targetCenter = bestTarget.position.clone().add(new THREE.Vector3(0, bestTarget === currentBoss ? 2.4 : 1.5, 0));
+    const isAirPlane = EnemyAirSystem.getCandidates().includes(bestTarget);
+    const targetCenter = bestTarget.position.clone().add(new THREE.Vector3(0, bestTarget === currentBoss ? 2.4 : (isAirPlane ? 0.3 : 1.5), 0));
     const aimDir = new THREE.Vector3().subVectors(targetCenter, originPos);
     if (aimDir.lengthSq() < 0.001) return forward;
 
@@ -1612,7 +1880,7 @@ function shootBullet() {
             new THREE.MeshBasicMaterial({ color: playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047 })
         );
         b.position.copy(startPos).addScaledVector(dir, 1.1);
-        b.userData = { dir, life: 75, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
+        b.userData = { dir, life: 85, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
         scene.add(b); bullets.push(b);
     });
 }
@@ -1640,6 +1908,7 @@ syncViewportSize();
 
 function animate() {
     requestAnimationFrame(animate);
+    const dt = frameClock.getDelta();
     for (let i = activeParticles.length - 1; i >= 0; i--) { const p = activeParticles[i]; p.mesh.position.add(p.vel); p.vel.y -= 0.03; p.life--; if (p.life <= 0) { scene.remove(p.mesh); activeParticles.splice(i, 1); } }
     animatedProps.forEach(item => { item.mesh.rotation[item.axis] += item.speed; });
 
@@ -1657,6 +1926,8 @@ function animate() {
     }
 
     if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
+
+    EnemyAirSystem.update(dt);
 
     const mouth = playerGroup.getObjectByName("playerMouth");
     if (mouth) {
@@ -1712,6 +1983,8 @@ function animate() {
             if (currentBoss.userData.shootCooldown <= 0) { enemyShoot(currentBoss, true); currentBoss.userData.shootCooldown = 68; }
         }
     }
+
+    EnemyAirSystem.checkPlayerBullets(bullets);
 
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; b.position.addScaledVector(b.userData.dir, 1.35); b.userData.life--; let hit = false;
@@ -1832,14 +2105,14 @@ function selectGender(gender) {
     document.getElementById('genderModal').style.display = 'none';
     playerState.isPaused = false;
     playSound('coin');
-    showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name}!`);
+    showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name} & Pilot Pesawat Musuh!`);
 }
 function updateHUD() {
     document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp;
     document.getElementById('hudGold').innerText = playerState.gold;
     const hudScore = document.getElementById('hudScore');
     if (hudScore) hudScore.innerText = playerState.score;
-    document.getElementById('hudEnemies').innerText = enemies.length + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
+    document.getElementById('hudEnemies').innerText = enemies.length + EnemyAirSystem.getCount() + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
 function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
