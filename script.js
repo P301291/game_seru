@@ -226,7 +226,8 @@ scene.add(dirLight.target);
 let playerState = {
     gender: 'male', level: 1, hp: 100, maxHp: 100, gold: 350, score: 0,
     currentWeapon: 'Pistol Standard', weaponType: 'bullet', weaponDmg: 30,
-    mode: 'walk', activeVehicle: null, isGameOver: false, isVictory: false, isPaused: true,
+    mode: 'walk', activeVehicle: null, activeJetLivery: 'galaxy',
+    isGameOver: false, isVictory: false, isPaused: true,
     invulnUntil: 0
 };
 
@@ -243,7 +244,7 @@ let autoAimEnabled = true;
 let lastFacingAngle = 0;
 const frameClock = new THREE.Clock();
 
-// --- Tekstur Prosedural Realistis ---
+// --- Tekstur Prosedural Realistis + Livery Jet Gaya Referensi ---
 function makePatternTexture(baseHex, lineHex, mode = 'brick', repeatX = 2, repeatY = 2) {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 256;
@@ -287,6 +288,79 @@ function makePatternTexture(baseHex, lineHex, mode = 'brick', repeatX = 2, repea
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX, repeatY);
+    return tex;
+}
+
+const jetTextureCache = {};
+function makeJetLiveryTexture(livery = 'galaxy') {
+    if (jetTextureCache[livery]) return jetTextureCache[livery];
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+
+    if (livery === 'galaxy') {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#2e1065');
+        g.addColorStop(0.5, '#7e22ce');
+        g.addColorStop(1, '#1d4ed8');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 24; i++) {
+            const rad = ctx.createRadialGradient(
+                Math.random() * 512, Math.random() * 512, 4,
+                Math.random() * 512, Math.random() * 512, 40 + Math.random() * 90
+            );
+            rad.addColorStop(0, i % 3 === 0 ? 'rgba(240,171,252,0.55)' : 'rgba(56,189,248,0.38)');
+            rad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = rad;
+            ctx.fillRect(0, 0, 512, 512);
+        }
+        for (let i = 0; i < 420; i++) {
+            ctx.fillStyle = Math.random() > 0.3 ? '#ffffff' : '#fde047';
+            ctx.fillRect(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 2, 2 + Math.random() * 2);
+        }
+    } else if (livery === 'lava') {
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = '#f97316';
+        ctx.lineWidth = 6;
+        for (let i = 0; i < 36; i++) {
+            let x = Math.random() * 512, y = Math.random() * 512;
+            ctx.beginPath(); ctx.moveTo(x, y);
+            for (let s = 0; s < 5; s++) {
+                x += (Math.random() - 0.5) * 110;
+                y += (Math.random() - 0.5) * 110;
+                ctx.lineTo(x, y);
+            }
+            ctx.strokeStyle = sColor(i);
+            ctx.stroke();
+        }
+        function sColor(i) { return i % 2 === 0 ? '#fb923c' : '#facc15'; }
+    } else if (livery === 'camo') {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(0, 0, 512, 512);
+        const tones = ['#475569', '#cbd5e1', '#1e293b', '#64748b'];
+        for (let i = 0; i < 42; i++) {
+            ctx.fillStyle = tones[i % tones.length];
+            ctx.fillRect(Math.random() * 460, Math.random() * 460, 48 + Math.random() * 68, 28 + Math.random() * 44);
+        }
+    } else if (livery === 'crimson') {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#dc2626');
+        g.addColorStop(1, '#7f1d1d');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+    } else {
+        const g = ctx.createLinearGradient(0, 0, 512, 512);
+        g.addColorStop(0, '#f8fafc');
+        g.addColorStop(1, '#cbd5e1');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 512);
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    jetTextureCache[livery] = tex;
     return tex;
 }
 
@@ -646,6 +720,18 @@ function injectVoiceDockButton() {
     dock.appendChild(btn);
 }
 
+function injectJetDockButton() {
+    const dock = document.querySelector('.hud-bottom-dock');
+    if (!dock || document.getElementById('btnJetHangar')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-btn';
+    btn.id = 'btnJetHangar';
+    btn.onclick = cycleOrSummonPlayerJet;
+    btn.innerHTML = `<div class="dock-icon">✈️</div><span>JET</span>`;
+    dock.appendChild(btn);
+}
+
 function injectScoreHudBadge() {
     if (document.getElementById('hudScore')) return;
     const goldEl = document.getElementById('hudGold');
@@ -796,10 +882,91 @@ function createShibaPet() {
     return dog;
 }
 
+// --- Jet Tempur Pemain Gaya Referensi (Stealth Twin-Tail + Livery) ---
+function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
+    const jet = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({
+        map: makeJetLiveryTexture(livery),
+        metalness: 0.55,
+        roughness: 0.28
+    });
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+    const nozzleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.22 });
+    const canopyMat = new THREE.MeshStandardMaterial({
+        color: canopyHex,
+        emissive: canopyHex,
+        emissiveIntensity: 0.22,
+        metalness: 0.85,
+        roughness: 0.08,
+        transparent: true,
+        opacity: 0.9
+    });
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    // Badan utama & sayap delta menyatu (gaya F-22/F-35 low-poly Roblox)
+    const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 7.6), hullMat);
+    fuselage.position.set(0, 1.15, 0); fuselage.castShadow = true; jet.add(fuselage);
+
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(1.05, 3.3, 4), noseMat);
+    noseCone.rotation.x = Math.PI / 2; noseCone.rotation.y = Math.PI / 4;
+    noseCone.position.set(0, 1.02, 5.4); noseCone.castShadow = true; jet.add(noseCone);
+
+    const mainWing = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.22, 3.5), hullMat);
+    mainWing.position.set(0, 1.05, -0.55); mainWing.castShadow = true; jet.add(mainWing);
+
+    const canardL = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 1.25), hullMat);
+    canardL.position.set(1.8, 1.08, 2.55); canardL.rotation.y = -0.25;
+    const canardR = canardL.clone(); canardR.position.x = -1.8; canardR.rotation.y = 0.25;
+    jet.add(canardL, canardR);
+
+    // Twin vertical stabilizers (miring keluar seperti gambar referensi)
+    const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.35, 2.1), hullMat);
+    tailL.position.set(1.38, 2.25, -2.95); tailL.rotation.z = -0.34; tailL.rotation.x = -0.28; tailL.castShadow = true;
+    const tailR = tailL.clone();
+    tailR.position.x = -1.38; tailR.rotation.z = 0.34;
+    jet.add(tailL, tailR);
+
+    // Air intake samping
+    const intakeMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
+    const intakeL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 1.4), intakeMat);
+    intakeL.position.set(1.18, 0.92, 1.6);
+    const intakeR = intakeL.clone(); intakeR.position.x = -1.18;
+    jet.add(intakeL, intakeR);
+
+    // Kanopi kaca
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 2.55), canopyMat);
+    canopy.position.set(0, 1.82, 1.85); canopy.rotation.x = -0.08;
+    jet.add(canopy);
+
+    // Twin afterburner nozzles + api
+    const flames = [];
+    [-0.58, 0.58].forEach(nx => {
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 1.15, 10), nozzleMat);
+        nozzle.rotation.x = Math.PI / 2; nozzle.position.set(nx, 1.12, -4.15);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.4, 8), flameMat);
+        flame.rotation.x = -Math.PI / 2; flame.position.set(nx, 1.12, -5.65); flame.name = 'afterburner';
+        jet.add(nozzle, flame);
+        flames.push(flame);
+    });
+
+    // Roda pendaratan
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+    [[0, 0.25, 2.9], [-1.35, 0.25, -0.7], [1.35, 0.25, -0.7]].forEach(([wx, wy, wz]) => {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 10), wheelMat);
+        wheel.rotation.z = Math.PI / 2; wheel.position.set(wx, wy, wz);
+        jet.add(wheel);
+    });
+
+    jet.userData.flames = flames;
+    jet.userData.propeller = { rotation: { z: 0 } }; // kompatibel dengan kode kontrol lama
+    return jet;
+}
+
 buildEnvironmentForLevel(currentLevelData);
 let playerGroup = createCharacterMesh('male', 'player'); playerGroup.position.set(0, 0, 0); scene.add(playerGroup);
 let shibaPet = createShibaPet(); shibaPet.position.set(2.4, 0, -1.2); scene.add(shibaPet);
 injectVoiceDockButton();
+injectJetDockButton();
 injectLandscapePromptButton();
 injectScoreHudBadge();
 setupVoiceRecognition();
@@ -807,21 +974,71 @@ setupVoiceRecognition();
 function callPet() { shibaPet.position.set(playerGroup.position.x + 2.2, playerGroup.position.y, playerGroup.position.z - 1.0); playSound('coin'); showToast("Guk! Shiba Inu mendekat!"); }
 
 const planes = [];
-function createStandardPlane(x, z, colorMain, name) {
-    const planeGroup = new THREE.Group();
-    const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.65, 6.5, 12), new THREE.MeshStandardMaterial({ color: colorMain, metalness: 0.4, roughness: 0.35 })); fuselage.rotation.x = Math.PI / 2; fuselage.position.y = 1.2; fuselage.castShadow = true; planeGroup.add(fuselage);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.14, 1.9), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); wing.position.set(0, 1.45, 0); wing.castShadow = true; planeGroup.add(wing);
-    const prop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.2, 0.08), new THREE.MeshStandardMaterial({ color: 0x0f172a })); prop.position.set(0, 1.2, 3.3); prop.name = "propeller"; planeGroup.add(prop);
-    planeGroup.position.set(x, getTerrainHeight(x, z), z); planeGroup.userData = { name, isPlane: true }; scene.add(planeGroup); planes.push(planeGroup);
+const PLAYER_JET_PRESETS = [
+    { livery: 'galaxy', canopy: 0x22d3ee, name: 'Galaxy Stealth F-35' },
+    { livery: 'lava', canopy: 0x38bdf8, name: 'Magma Strike Jet' },
+    { livery: 'crimson', canopy: 0xfacc15, name: 'Crimson Raptor' },
+    { livery: 'camo', canopy: 0x38bdf8, name: 'Arctic Camo Jet' },
+    { livery: 'silver', canopy: 0x0284c7, name: 'Silver Falcon' }
+];
+
+function createPlayerJet(x, z, presetIndex = 0) {
+    const preset = PLAYER_JET_PRESETS[presetIndex % PLAYER_JET_PRESETS.length];
+    const jetGroup = createStealthJetMesh(preset.livery, preset.canopy);
+    jetGroup.position.set(x, getTerrainHeight(x, z), z);
+    jetGroup.userData.name = preset.name;
+    jetGroup.userData.livery = preset.livery;
+    jetGroup.userData.presetIndex = presetIndex % PLAYER_JET_PRESETS.length;
+    jetGroup.userData.isPlane = true;
+    scene.add(jetGroup);
+    planes.push(jetGroup);
+    return jetGroup;
 }
-createStandardPlane(-22, 16, 0xef4444, "Pesawat Merah-Putih");
-createStandardPlane(32, -24, 0x3b82f6, "Jet Tempur Alpha");
+
+createPlayerJet(-18, 12, 0);
+createPlayerJet(22, -16, 1);
+createPlayerJet(-28, -22, 2);
+createPlayerJet(28, 22, 3);
+
+function cycleOrSummonPlayerJet() {
+    if (playerState.mode === 'plane' && playerState.activeVehicle) {
+        const nextIdx = ((playerState.activeVehicle.userData.presetIndex || 0) + 1) % PLAYER_JET_PRESETS.length;
+        const pos = playerState.activeVehicle.position.clone();
+        const rotY = playerState.activeVehicle.rotation.y;
+        const oldIdx = planes.indexOf(playerState.activeVehicle);
+        scene.remove(playerState.activeVehicle);
+        if (oldIdx !== -1) planes.splice(oldIdx, 1);
+
+        const nextJet = createPlayerJet(pos.x, pos.z, nextIdx);
+        nextJet.position.copy(pos);
+        nextJet.rotation.y = rotY;
+        playerState.activeVehicle = nextJet;
+        playerState.activeJetLivery = PLAYER_JET_PRESETS[nextIdx].livery;
+        const badge = document.getElementById('vehicleStatusBadge');
+        if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${nextJet.userData.name}`;
+        playSound('buy');
+        showToast(`Livery jet diganti: ${nextJet.userData.name}`);
+        return;
+    }
+
+    const forward = new THREE.Vector3(Math.sin(playerGroup.rotation.y), 0, Math.cos(playerGroup.rotation.y));
+    const spawnPos = playerGroup.position.clone().addScaledVector(forward, 6);
+    const presetIdx = PLAYER_JET_PRESETS.findIndex(p => p.livery === playerState.activeJetLivery);
+    const jet = createPlayerJet(spawnPos.x, spawnPos.z, presetIdx >= 0 ? presetIdx : 0);
+    jet.rotation.y = playerGroup.rotation.y;
+    playerState.mode = 'plane';
+    playerState.activeVehicle = jet;
+    const badge = document.getElementById('vehicleStatusBadge');
+    if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${jet.userData.name}`;
+    playSound('coin');
+    showToast(`Naik ${jet.userData.name}! (Tekan lagi untuk ganti livery)`);
+}
 
 const bullets = [], enemyBullets = [];
 let enemies = [];
 
 /* =========================================================================
- * ENEMY AIR SQUADRONS (Pesawat Musuh Berpilot) - Terhubung ke script_10.js
+ * ENEMY AIR SQUADRONS (Pesawat Musuh Berpilot - Terpisah dari Jet Pemain)
  * ========================================================================= */
 const EnemyAirSystem = (() => {
     const airPlanes = [];
@@ -927,11 +1144,10 @@ const EnemyAirSystem = (() => {
         currentLevel = Math.max(1, Number(level) || 1);
         clearAll();
 
-        // Level 1-2: 2 pesawat, Level 3-5: 3 pesawat, Level 6-8: 4 pesawat
         const targetCount = currentLevel <= 2 ? 2 : Math.min(1 + Math.ceil(currentLevel / 2), 4);
         for (let i = 0; i < targetCount; i++) spawnPlane(i);
 
-        appendGameLog(`✈️ ${targetCount} pilot musuh naik pesawat dan patroli di udara!`);
+        appendGameLog(`✈️ ${targetCount} pilot musuh patroli di udara! (Jet stealth tersedia untuk pemain)`);
     }
 
     function fireAtPlayer(plane, playerPos) {
@@ -1027,7 +1243,7 @@ const EnemyAirSystem = (() => {
             b.mesh.position.addScaledVector(b.vel, delta);
 
             const hitDist = b.mesh.position.distanceTo(playerPos.clone().add(new THREE.Vector3(0, 1.3, 0)));
-            if (hitDist < 2.3) {
+            if (hitDist < (playerState.mode === 'plane' ? 3.8 : 2.3)) {
                 reducePlayerHp(b.damage);
                 sceneRef.remove(b.mesh);
                 enemyProjectiles.splice(i, 1);
@@ -1287,7 +1503,8 @@ function renderMinimap() {
     if (!ctxMap || !minimapCanvas) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2), size = minimapCanvas.width / dpr, center = size / 2, radius = center - 4, scale = size / 260;
     ctxMap.clearRect(0, 0, size, size);
-    ctxMap.fillStyle = '#38bdf8'; ctxMap.beginPath(); ctxMap.arc(center, center, 4, 0, Math.PI * 2); ctxMap.fill();
+    ctxMap.fillStyle = playerState.mode === 'plane' ? '#c084fc' : '#38bdf8';
+    ctxMap.beginPath(); ctxMap.arc(center, center, 4.5, 0, Math.PI * 2); ctxMap.fill();
     ctxMap.fillStyle = '#ef4444';
     enemies.forEach(e => {
         const dx = (e.position.x - playerGroup.position.x) * scale, dz = (e.position.z - playerGroup.position.z) * scale;
@@ -1329,11 +1546,12 @@ function reducePlayerHp(amount) {
     if (now < playerState.invulnUntil) return;
     playerState.invulnUntil = now + 350;
 
-    playerState.hp -= amount;
+    const finalDmg = playerState.mode === 'plane' ? Math.max(2, Math.round(amount * 0.55)) : amount;
+    playerState.hp -= finalDmg;
     if (playerState.hp <= 0) {
         playerState.hp = 0; playerState.isGameOver = true; resetJoystick();
         document.getElementById('gameOverScreen').style.display = 'flex'; playSound('hit');
-    } else { playSound('hit'); showToast(`Terkena Serangan! (-${amount} HP)`); }
+    } else { playSound('hit'); showToast(`Terkena Serangan! (-${finalDmg} HP)`); }
     updateHUD();
 }
 
@@ -1809,10 +2027,26 @@ const btnFire = document.getElementById('btnFire'); if (btnFire) btnFire.addEven
 function interactVehicle() {
     const badge = document.getElementById('vehicleStatusBadge');
     if (playerState.mode === 'walk') {
-        const closest = planes.find(p => playerGroup.position.distanceTo(p.position) < 8.5);
-        if (closest) { playerState.mode = 'plane'; playerState.activeVehicle = closest; if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${closest.userData.name}`; playSound('coin'); showToast("Naik " + closest.userData.name + "!"); }
-        else showToast("Dekati pesawat terlebih dahulu!");
-    } else { playerState.mode = 'walk'; playerState.activeVehicle = null; if (badge) badge.innerHTML = `<i class="bi bi-person-walking"></i> Jalan Kaki`; }
+        const closest = planes.find(p => playerGroup.position.distanceTo(p.position) < 11.5);
+        if (closest) {
+            playerState.mode = 'plane';
+            playerState.activeVehicle = closest;
+            playerState.activeJetLivery = closest.userData.livery || 'galaxy';
+            if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${closest.userData.name}`;
+            playSound('coin');
+            showToast(`Naik ${closest.userData.name}!`);
+        } else {
+            showToast("Dekati jet di landasan atau tekan tombol JET!");
+        }
+    } else {
+        if (playerState.activeVehicle) {
+            playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
+            playerState.activeVehicle.position.y = playerGroup.position.y;
+        }
+        playerState.mode = 'walk';
+        playerState.activeVehicle = null;
+        if (badge) badge.innerHTML = `<i class="bi bi-person-walking"></i> Jalan Kaki`;
+    }
 }
 
 function toggleAutoAim() {
@@ -1838,11 +2072,11 @@ function getStraightAimDirection(originPos, fallbackYaw) {
         const toObj = new THREE.Vector3().subVectors(obj.position, originPos);
         toObj.y = 0;
         const dist = toObj.length();
-        if (dist < 1 || dist > 95) continue;
+        if (dist < 1 || dist > 110) continue;
 
         const dir = toObj.clone().normalize();
         const align = forward.dot(dir);
-        if (align > 0.22) {
+        if (align > 0.18) {
             const score = dist * (1.35 - align);
             if (score < bestScore) {
                 bestScore = score;
@@ -1864,23 +2098,26 @@ function getStraightAimDirection(originPos, fallbackYaw) {
 
 function shootBullet() {
     if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
-    const now = performance.now(), cooldown = playerState.weaponType === 'bomb' ? 340 : 130;
+    const isJet = playerState.mode === 'plane' && playerState.activeVehicle;
+    const now = performance.now(), cooldown = isJet ? 120 : (playerState.weaponType === 'bomb' ? 340 : 130);
     if (now - lastShotAt < cooldown) return;
     lastShotAt = now;
 
-    const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.55, 0));
+    const startPos = playerGroup.position.clone().add(new THREE.Vector3(0, isJet ? 1.4 : 1.55, 0));
     const baseYaw = playerGroup.rotation.y || lastFacingAngle;
     const aimDir = getStraightAimDirection(startPos, baseYaw);
+    const dmg = isJet ? Math.max(playerState.weaponDmg + 25, 55) : playerState.weaponDmg;
 
-    playSound(playerState.weaponType === 'bomb' ? 'bomb' : 'shoot');
-    (playerState.weaponType === 'shotgun' ? [-0.12, 0, 0.12] : [0]).forEach(ang => {
+    playSound(playerState.weaponType === 'bomb' && !isJet ? 'bomb' : 'shoot');
+    const spreads = (playerState.weaponType === 'shotgun' || isJet) ? [-0.1, 0, 0.1] : [0];
+    spreads.forEach(ang => {
         const dir = aimDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), ang).normalize();
         const b = new THREE.Mesh(
-            new THREE.SphereGeometry(playerState.weaponType === 'bomb' ? 0.55 : 0.32, 8, 8),
-            new THREE.MeshBasicMaterial({ color: playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047 })
+            new THREE.SphereGeometry(isJet ? 0.44 : (playerState.weaponType === 'bomb' ? 0.55 : 0.32), 8, 8),
+            new THREE.MeshBasicMaterial({ color: isJet ? 0x38bdf8 : (playerState.weaponType === 'bomb' ? 0xf97316 : 0xfde047) })
         );
-        b.position.copy(startPos).addScaledVector(dir, 1.1);
-        b.userData = { dir, life: 85, damage: playerState.weaponDmg, isBomb: playerState.weaponType === 'bomb' };
+        b.position.copy(startPos).addScaledVector(dir, isJet ? 3.8 : 1.1);
+        b.userData = { dir, life: 95, damage: dmg, isBomb: !isJet && playerState.weaponType === 'bomb' };
         scene.add(b); bullets.push(b);
     });
 }
@@ -1941,9 +2178,14 @@ function animate() {
         speechBubbleSprite.quaternion.copy(camera.quaternion);
     }
 
-    const speed = ((playerState.mode === 'plane' ? 0.9 : 0.35) + (playerState.mode === 'walk' ? bonusMoveSpeed : 0)) * currentLevelData.speedMultiplier;
+    const isJetMode = playerState.mode === 'plane' && playerState.activeVehicle;
+    playerGroup.visible = !isJetMode;
+
+    const speed = ((isJetMode ? 1.05 : 0.35) + (!isJetMode ? bonusMoveSpeed : 0)) * currentLevelData.speedMultiplier;
     const moveX = ((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + mobileInput.x) * speed, moveZ = ((keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y) * speed;
-    if (Math.abs(moveX) > 0.02 || Math.abs(moveZ) > 0.02) {
+    const isMoving = Math.abs(moveX) > 0.02 || Math.abs(moveZ) > 0.02;
+
+    if (isMoving) {
         const nextX = playerGroup.position.x + moveX, nextZ = playerGroup.position.z + moveZ;
         if (!(playerState.mode === 'walk' && collisionBoxes.some(box => Math.hypot(nextX - box.x, nextZ - box.z) < box.r))) { playerGroup.position.x = nextX; playerGroup.position.z = nextZ; }
         playerGroup.rotation.y = Math.atan2(moveX, moveZ);
@@ -1954,12 +2196,20 @@ function animate() {
             playerGroup.getObjectByName("rightLegGroup").rotation.x = -Math.sin(walkCycle) * 0.6;
             playerGroup.getObjectByName("leftArmGroup").rotation.x = -Math.sin(walkCycle) * 0.5;
             playerGroup.getObjectByName("rightArmGroup").rotation.x = Math.sin(walkCycle) * 0.5;
-        } else if (playerState.activeVehicle) { playerState.activeVehicle.position.copy(playerGroup.position); playerState.activeVehicle.rotation.y = playerGroup.rotation.y; playerState.activeVehicle.getObjectByName("propeller").rotation.z += 0.5; }
+        }
     }
-    if (playerState.mode === 'plane' && playerState.activeVehicle) {
-        if (keys.space) playerGroup.position.y += 0.35;
-        if (keys.shift) playerGroup.position.y = Math.max(getTerrainHeight(playerGroup.position.x, playerGroup.position.z), playerGroup.position.y - 0.35);
-        playerState.activeVehicle.position.copy(playerGroup.position); playerState.activeVehicle.rotation.y = playerGroup.rotation.y; playerState.activeVehicle.getObjectByName("propeller").rotation.z += 0.35;
+
+    if (isJetMode) {
+        if (keys.space) playerGroup.position.y = Math.min(48, playerGroup.position.y + 0.42);
+        if (keys.shift) playerGroup.position.y = Math.max(getTerrainHeight(playerGroup.position.x, playerGroup.position.z), playerGroup.position.y - 0.42);
+        const jet = playerState.activeVehicle;
+        jet.position.copy(playerGroup.position);
+        jet.rotation.y = playerGroup.rotation.y;
+        jet.rotation.z = THREE.MathUtils.lerp(jet.rotation.z, -mobileInput.x * 0.45 - ((keys.d ? 1 : 0) - (keys.a ? 1 : 0)) * 0.35, 0.15);
+        if (Array.isArray(jet.userData.flames)) {
+            const scaleZ = isMoving || keys.space ? 1.15 + Math.sin(performance.now() * 0.04) * 0.28 : 0.45;
+            jet.userData.flames.forEach(f => f.scale.set(1, 1, scaleZ));
+        }
     }
 
     shibaPet.position.x += ((playerGroup.position.x + Math.sin(playerGroup.rotation.y + 1.2) * 2.5) - shibaPet.position.x) * 0.08;
@@ -2048,11 +2298,11 @@ function animate() {
         eb.userData.life--;
 
         const playerCenter = playerGroup.position.clone().add(new THREE.Vector3(0, 1.65, 0));
-        const hitRadius = eb.userData.isBoss ? 2.05 : 1.85;
+        const hitRadius = isJetMode ? 3.2 : (eb.userData.isBoss ? 2.05 : 1.85);
         const dy = Math.abs(eb.position.y - playerCenter.y);
         const horizDist = Math.hypot(eb.position.x - playerCenter.x, eb.position.z - playerCenter.z);
 
-        if (horizDist < hitRadius && dy < 1.85) {
+        if (horizDist < hitRadius && dy < (isJetMode ? 2.6 : 1.85)) {
             spawnExplosionEffect(eb.position, eb.userData.isBoss ? 0xfacc15 : 0xef4444, eb.userData.isBoss ? 12 : 6);
             scene.remove(eb); enemyBullets.splice(i, 1);
             reducePlayerHp(eb.userData.dmg || 10);
@@ -2063,7 +2313,7 @@ function animate() {
 
     coins.forEach((c, i) => {
         c.rotation.z += 0.05;
-        if (playerGroup.position.distanceTo(c.position) < 1.8) {
+        if (playerGroup.position.distanceTo(c.position) < (isJetMode ? 3.2 : 1.8)) {
             scene.remove(c); coins.splice(i, 1);
             playerState.gold += 25; playerState.score += 10;
             playSound('coin'); updateHUD();
@@ -2074,19 +2324,21 @@ function animate() {
     for (let i = treasureChests.length - 1; i >= 0; i--) {
         const c = treasureChests[i];
         c.mesh.position.y = c.baseY + Math.sin(tLoot + c.phase) * 0.22;
-        if (playerGroup.position.distanceTo(c.mesh.position) < 2.6) claimTreasureChest(i);
+        if (playerGroup.position.distanceTo(c.mesh.position) < (isJetMode ? 3.8 : 2.6)) claimTreasureChest(i);
     }
     for (let i = mysteryGifts.length - 1; i >= 0; i--) {
         const g = mysteryGifts[i];
         g.mesh.rotation.y += 0.035;
         g.mesh.position.y = g.baseY + Math.sin(tLoot * 1.3 + g.phase) * 0.3;
-        if (playerGroup.position.distanceTo(g.mesh.position) < 2.3) claimMysteryGift(i);
+        if (playerGroup.position.distanceTo(g.mesh.position) < (isJetMode ? 3.5 : 2.3)) claimMysteryGift(i);
     }
 
-    lifeCrystals.forEach((c, i) => { c.rotation.y += 0.05; if (playerGroup.position.distanceTo(c.position) < 1.8) { scene.remove(c); lifeCrystals.splice(i, 1); playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35); playSound('heal'); updateHUD(); } });
+    lifeCrystals.forEach((c, i) => { c.rotation.y += 0.05; if (playerGroup.position.distanceTo(c.position) < (isJetMode ? 3.2 : 1.8)) { scene.remove(c); lifeCrystals.splice(i, 1); playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35); playSound('heal'); updateHUD(); } });
 
+    const camHeight = isJetMode ? 10.5 : 7.5;
+    const camDist = isJetMode ? 19.5 : 13.0;
     dirLight.position.set(playerGroup.position.x + 80, playerGroup.position.y + 130, playerGroup.position.z + 70); dirLight.target.position.copy(playerGroup.position);
-    camera.position.x += (playerGroup.position.x - camera.position.x) * 0.1; camera.position.y += (playerGroup.position.y + 7.5 - camera.position.y) * 0.1; camera.position.z += (playerGroup.position.z + 13 - camera.position.z) * 0.1;
+    camera.position.x += (playerGroup.position.x - camera.position.x) * 0.1; camera.position.y += (playerGroup.position.y + camHeight - camera.position.y) * 0.1; camera.position.z += (playerGroup.position.z + camDist - camera.position.z) * 0.1;
     camera.lookAt(playerGroup.position.x, playerGroup.position.y + 2.0, playerGroup.position.z);
     renderMinimap();
     document.getElementById('posX').innerText = Math.round(playerGroup.position.x); document.getElementById('posZ').innerText = Math.round(playerGroup.position.z);
@@ -2105,7 +2357,7 @@ function selectGender(gender) {
     document.getElementById('genderModal').style.display = 'none';
     playerState.isPaused = false;
     playSound('coin');
-    showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name} & Pilot Pesawat Musuh!`);
+    showToast(`Selamat bermain! Jet stealth siap dipakai di tombol JET!`);
 }
 function updateHUD() {
     document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp;
@@ -2115,4 +2367,4 @@ function updateHUD() {
     document.getElementById('hudEnemies').innerText = enemies.length + EnemyAirSystem.getCount() + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
-function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
+function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
