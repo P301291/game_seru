@@ -57,6 +57,22 @@ function playSound(type) {
             gain.gain.setValueAtTime(0.28, now);
             gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
             osc.start(now); osc.stop(now + 0.12);
+        } else if (type === 'scream') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.linearRampToValueAtTime(760, now + 0.08);
+            osc.frequency.exponentialRampToValueAtTime(140, now + 0.42);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.42);
+            osc.start(now); osc.stop(now + 0.42);
+        } else if (type === 'boss_roar') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(190, now);
+            osc.frequency.linearRampToValueAtTime(260, now + 0.14);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.75);
+            gain.gain.setValueAtTime(0.45, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.75);
+            osc.start(now); osc.stop(now + 0.75);
         }
     } catch (e) {}
 }
@@ -197,7 +213,8 @@ function createProceduralGrassTexture(levelObj) {
         ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 4 + Math.random() * 4);
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(32, 32);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(32, 32);
     return tex;
 }
 
@@ -211,7 +228,8 @@ function createDirtPathTexture() {
         ctx.beginPath(); ctx.arc(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3.5, 0, Math.PI * 2); ctx.fill();
     }
     const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 24);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 24);
     return tex;
 }
 
@@ -282,6 +300,73 @@ let lastMimicText = '';
 let lastMimicAt = 0;
 let isSpeakingMimic = false;
 let restartMicTimer = null;
+
+// --- Efek Teriakan Kesakitan Musuh / Boss ---
+const activeEnemyBubbles = [];
+let enemyScreamCooldownUntil = 0;
+
+function createEnemyBubbleTexture(text, borderColor = '#ef4444') {
+    const c = document.createElement('canvas');
+    c.width = 440; c.height = 140;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    ctx.fillStyle = 'rgba(69, 10, 10, 0.92)';
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 412, 92, 24);
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(200, 102); ctx.lineTo(240, 102); ctx.lineTo(220, 132); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#fef2f2';
+    ctx.font = 'bold 30px Fredoka, Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 220, 56);
+
+    return new THREE.CanvasTexture(c);
+}
+
+function triggerEnemyDefeatScream(targetObj, isBoss = false) {
+    if (!targetObj) return;
+    const now = performance.now();
+    const lines = isBoss
+        ? ['GROAAARGH!!', 'TIDAAAK!!', 'RRAAAHH!!']
+        : ['Aaargh!', 'Ughh!', 'Adduh!', 'Aduuh!'];
+    const line = lines[Math.floor(Math.random() * lines.length)];
+
+    playSound(isBoss ? 'boss_roar' : 'scream');
+    appendGameLog(`${isBoss ? '👑 ' + currentLevelData.boss.name : 'Musuh'} berteriak: "${line}"`);
+
+    const pos = targetObj.position.clone().add(new THREE.Vector3(0, isBoss ? 5.8 : 3.9, 0));
+    const mat = new THREE.SpriteMaterial({
+        map: createEnemyBubbleTexture(line, isBoss ? '#facc15' : '#ef4444'),
+        transparent: true,
+        depthTest: false
+    });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.copy(pos);
+    sprite.scale.set(isBoss ? 6.8 : 4.6, isBoss ? 2.1 : 1.45, 1);
+    sprite.renderOrder = 998;
+    scene.add(sprite);
+    activeEnemyBubbles.push({ sprite, bornAt: now, ttl: isBoss ? 1800 : 1200, vy: 0.025 });
+
+    if (voiceMimicEnabled && 'speechSynthesis' in window && !isSpeakingMimic && now > enemyScreamCooldownUntil) {
+        enemyScreamCooldownUntil = now + 1800;
+        try {
+            const utter = new SpeechSynthesisUtterance(isBoss ? 'Groaargh!' : 'Aaargh!');
+            utter.lang = 'id-ID';
+            utter.rate = isBoss ? 0.72 : 1.35;
+            utter.pitch = isBoss ? 0.45 : 1.55;
+            utter.volume = 0.65;
+            window.speechSynthesis.speak(utter);
+        } catch (e) {}
+    }
+}
 
 function createSpeechBubbleTexture(text) {
     const c = document.createElement('canvas');
@@ -1229,6 +1314,20 @@ function animate() {
     requestAnimationFrame(animate);
     for (let i = activeParticles.length - 1; i >= 0; i--) { const p = activeParticles[i]; p.mesh.position.add(p.vel); p.vel.y -= 0.03; p.life--; if (p.life <= 0) { scene.remove(p.mesh); activeParticles.splice(i, 1); } }
     animatedProps.forEach(item => { item.mesh.rotation[item.axis] += item.speed; });
+
+    const nowAnim = performance.now();
+    for (let i = activeEnemyBubbles.length - 1; i >= 0; i--) {
+        const b = activeEnemyBubbles[i];
+        b.sprite.position.y += b.vy;
+        b.sprite.quaternion.copy(camera.quaternion);
+        if (nowAnim - b.bornAt >= b.ttl) {
+            scene.remove(b.sprite);
+            b.sprite.material.map.dispose();
+            b.sprite.material.dispose();
+            activeEnemyBubbles.splice(i, 1);
+        }
+    }
+
     if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
 
     const mouth = playerGroup.getObjectByName("playerMouth");
@@ -1290,7 +1389,16 @@ function animate() {
         if (currentBoss && currentBoss.userData.hp > 0 && b.position.distanceTo(currentBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 4.5) {
             currentBoss.userData.hp -= b.userData.damage; spawnExplosionEffect(b.position, 0xfacc15, b.userData.isBomb ? 20 : 6);
             if (b.userData.isBomb) playSound('explosion');
-            if (currentBoss.userData.hp <= 0) { currentBoss.userData.hp = 0; spawnExplosionEffect(currentBoss.position, 0xf59e0b, 32); playSound('explosion'); scene.remove(currentBoss); currentBoss = null; playerState.gold += 150; showToast(`${currentLevelData.boss.name} Kalah! (+150 Gold)`); }
+            if (currentBoss.userData.hp <= 0) {
+                currentBoss.userData.hp = 0;
+                triggerEnemyDefeatScream(currentBoss, true);
+                spawnExplosionEffect(currentBoss.position, 0xf59e0b, 32);
+                playSound('explosion');
+                scene.remove(currentBoss);
+                currentBoss = null;
+                playerState.gold += 150;
+                showToast(`${currentLevelData.boss.name} Kalah! (+150 Gold)`);
+            }
             updateBossHUD(); updateHUD(); checkLevelVictory(); scene.remove(b); bullets.splice(i, 1); hit = true;
         }
         if (!hit) {
@@ -1298,11 +1406,29 @@ function animate() {
                 if (b.position.distanceTo(enemies[j].position) < 1.8) {
                     if (b.userData.isBomb) {
                         spawnExplosionEffect(b.position, 0xf97316, 22); playSound('explosion');
-                        for (let k = enemies.length - 1; k >= 0; k--) if (enemies[k].position.distanceTo(b.position) < 11) { enemies[k].userData.hp -= b.userData.damage; if (enemies[k].userData.hp <= 0) { scene.remove(enemies[k]); enemies.splice(k, 1); playerState.gold += 30; } }
+                        for (let k = enemies.length - 1; k >= 0; k--) {
+                            if (enemies[k].position.distanceTo(b.position) < 11) {
+                                enemies[k].userData.hp -= b.userData.damage;
+                                if (enemies[k].userData.hp <= 0) {
+                                    triggerEnemyDefeatScream(enemies[k], false);
+                                    scene.remove(enemies[k]);
+                                    enemies.splice(k, 1);
+                                    playerState.gold += 30;
+                                }
+                            }
+                        }
                         updateHUD(); checkLevelVictory();
                     } else {
                         enemies[j].userData.hp -= b.userData.damage;
-                        if (enemies[j].userData.hp <= 0) { spawnExplosionEffect(enemies[j].position, 0xf97316, 12); scene.remove(enemies[j]); enemies.splice(j, 1); playerState.gold += 30; updateHUD(); checkLevelVictory(); }
+                        if (enemies[j].userData.hp <= 0) {
+                            triggerEnemyDefeatScream(enemies[j], false);
+                            spawnExplosionEffect(enemies[j].position, 0xf97316, 12);
+                            scene.remove(enemies[j]);
+                            enemies.splice(j, 1);
+                            playerState.gold += 30;
+                            updateHUD();
+                            checkLevelVictory();
+                        }
                     }
                     scene.remove(b); bullets.splice(i, 1); hit = true; break;
                 }
