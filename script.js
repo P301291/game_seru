@@ -116,6 +116,39 @@ function injectLandscapeFallbackStyle() {
             display: none;
             cursor: pointer;
         }
+        #pauseOverlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(2, 6, 23, 0.76);
+            backdrop-filter: blur(5px);
+        }
+        #pauseOverlay .pause-card {
+            background: linear-gradient(180deg, #1e293b, #0f172a);
+            color: #f8fafc;
+            border: 2.5px solid #facc15;
+            border-radius: 20px;
+            padding: 24px 28px;
+            width: min(90vw, 360px);
+            text-align: center;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+        }
+        #pauseOverlay .pause-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+        #pauseOverlay button {
+            border: 2px solid #0f172a;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-weight: 800;
+            cursor: pointer;
+        }
     `;
     document.head.appendChild(style);
 }
@@ -168,6 +201,62 @@ function injectLandscapePromptButton() {
     btn.innerText = '🔄 Kunci Landscape';
     btn.onclick = () => requestLandscapeMode(true);
     document.body.appendChild(btn);
+}
+
+function injectPauseOverlay() {
+    injectLandscapeFallbackStyle();
+    if (document.getElementById('pauseOverlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'pauseOverlay';
+    overlay.innerHTML = `
+        <div class="pause-card">
+            <div style="font-size:2rem;">⏸️</div>
+            <h4 class="mt-2 mb-1 fw-bold text-warning">Permainan Dijeda</h4>
+            <div class="small text-light opacity-75">Pesawat & musuh berhenti sementara.</div>
+            <div class="small text-info mt-2">Terbang: Space/Q Naik • Shift/C Turun • P Jeda</div>
+            <div class="pause-actions">
+                <button type="button" style="background:#facc15;color:#0f172a;" onclick="setGamePaused(false)">▶ Lanjutkan</button>
+                <button type="button" style="background:#334155;color:#f8fafc;" onclick="openLevelSelect(); setGamePaused(false, true);">🗺️ Ganti Level</button>
+                <button type="button" style="background:#991b1b;color:#fef2f2;" onclick="setGamePaused(false); restartGame();">🔄 Mulai Ulang</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+
+let manualPauseActive = false;
+
+function syncPauseButtonUI() {
+    const btn = document.getElementById('btnPauseGame');
+    if (!btn) return;
+    btn.innerHTML = `<div class="dock-icon">${manualPauseActive ? '▶' : '⏸️'}</div><span>${manualPauseActive ? 'LANJUT' : 'JEDA'}</span>`;
+}
+
+function setGamePaused(paused, keepOverlayHidden = false) {
+    injectPauseOverlay();
+    if (playerState.isGameOver || playerState.isVictory) return;
+
+    manualPauseActive = Boolean(paused);
+    playerState.isPaused = manualPauseActive;
+    resetJoystick();
+
+    const overlay = document.getElementById('pauseOverlay');
+    if (overlay) {
+        overlay.style.display = (manualPauseActive && !keepOverlayHidden) ? 'flex' : 'none';
+    }
+
+    if (manualPauseActive) {
+        safeStopRecognition();
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        showToast('Permainan dijeda (tekan P atau Lanjutkan).');
+    } else if (isListening && !isSpeakingMimic) {
+        safeStartRecognition(250);
+    }
+    syncPauseButtonUI();
+}
+
+function togglePauseGame() {
+    setGamePaused(!manualPauseActive);
 }
 
 window.addEventListener('pointerdown', () => {
@@ -322,7 +411,6 @@ function makeJetLiveryTexture(livery = 'galaxy') {
     } else if (livery === 'lava') {
         ctx.fillStyle = '#292524';
         ctx.fillRect(0, 0, 512, 512);
-        ctx.strokeStyle = '#f97316';
         ctx.lineWidth = 6;
         for (let i = 0; i < 36; i++) {
             let x = Math.random() * 512, y = Math.random() * 512;
@@ -332,10 +420,9 @@ function makeJetLiveryTexture(livery = 'galaxy') {
                 y += (Math.random() - 0.5) * 110;
                 ctx.lineTo(x, y);
             }
-            ctx.strokeStyle = sColor(i);
+            ctx.strokeStyle = i % 2 === 0 ? '#fb923c' : '#facc15';
             ctx.stroke();
         }
-        function sColor(i) { return i % 2 === 0 ? '#fb923c' : '#facc15'; }
     } else if (livery === 'camo') {
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(0, 0, 512, 512);
@@ -732,6 +819,18 @@ function injectJetDockButton() {
     dock.appendChild(btn);
 }
 
+function injectPauseDockButton() {
+    const dock = document.querySelector('.hud-bottom-dock');
+    if (!dock || document.getElementById('btnPauseGame')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-btn';
+    btn.id = 'btnPauseGame';
+    btn.onclick = togglePauseGame;
+    btn.innerHTML = `<div class="dock-icon">⏸️</div><span>JEDA</span>`;
+    dock.appendChild(btn);
+}
+
 function injectScoreHudBadge() {
     if (document.getElementById('hudScore')) return;
     const goldEl = document.getElementById('hudGold');
@@ -903,7 +1002,6 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     });
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // Badan utama & sayap delta menyatu (gaya F-22/F-35 low-poly Roblox)
     const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 7.6), hullMat);
     fuselage.position.set(0, 1.15, 0); fuselage.castShadow = true; jet.add(fuselage);
 
@@ -919,26 +1017,22 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     const canardR = canardL.clone(); canardR.position.x = -1.8; canardR.rotation.y = 0.25;
     jet.add(canardL, canardR);
 
-    // Twin vertical stabilizers (miring keluar seperti gambar referensi)
     const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.35, 2.1), hullMat);
     tailL.position.set(1.38, 2.25, -2.95); tailL.rotation.z = -0.34; tailL.rotation.x = -0.28; tailL.castShadow = true;
     const tailR = tailL.clone();
     tailR.position.x = -1.38; tailR.rotation.z = 0.34;
     jet.add(tailL, tailR);
 
-    // Air intake samping
     const intakeMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
     const intakeL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 1.4), intakeMat);
     intakeL.position.set(1.18, 0.92, 1.6);
     const intakeR = intakeL.clone(); intakeR.position.x = -1.18;
     jet.add(intakeL, intakeR);
 
-    // Kanopi kaca
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 2.55), canopyMat);
     canopy.position.set(0, 1.82, 1.85); canopy.rotation.x = -0.08;
     jet.add(canopy);
 
-    // Twin afterburner nozzles + api
     const flames = [];
     [-0.58, 0.58].forEach(nx => {
         const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 1.15, 10), nozzleMat);
@@ -949,7 +1043,6 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
         flames.push(flame);
     });
 
-    // Roda pendaratan
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
     [[0, 0.25, 2.9], [-1.35, 0.25, -0.7], [1.35, 0.25, -0.7]].forEach(([wx, wy, wz]) => {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 10), wheelMat);
@@ -958,15 +1051,17 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     });
 
     jet.userData.flames = flames;
-    jet.userData.propeller = { rotation: { z: 0 } }; // kompatibel dengan kode kontrol lama
+    jet.userData.propeller = { rotation: { z: 0 } };
     return jet;
 }
 
 buildEnvironmentForLevel(currentLevelData);
 let playerGroup = createCharacterMesh('male', 'player'); playerGroup.position.set(0, 0, 0); scene.add(playerGroup);
 let shibaPet = createShibaPet(); shibaPet.position.set(2.4, 0, -1.2); scene.add(shibaPet);
+injectPauseOverlay();
 injectVoiceDockButton();
 injectJetDockButton();
+injectPauseDockButton();
 injectLandscapePromptButton();
 injectScoreHudBadge();
 setupVoiceRecognition();
@@ -1031,7 +1126,7 @@ function cycleOrSummonPlayerJet() {
     const badge = document.getElementById('vehicleStatusBadge');
     if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${jet.userData.name}`;
     playSound('coin');
-    showToast(`Naik ${jet.userData.name}! (Tekan lagi untuk ganti livery)`);
+    showToast(`Naik ${jet.userData.name}! Space/Q Naik • Shift/C Turun`);
 }
 
 const bullets = [], enemyBullets = [];
@@ -1549,7 +1644,8 @@ function reducePlayerHp(amount) {
     const finalDmg = playerState.mode === 'plane' ? Math.max(2, Math.round(amount * 0.55)) : amount;
     playerState.hp -= finalDmg;
     if (playerState.hp <= 0) {
-        playerState.hp = 0; playerState.isGameOver = true; resetJoystick();
+        playerState.hp = 0; playerState.isGameOver = true; manualPauseActive = false; syncPauseButtonUI(); resetJoystick();
+        const pauseEl = document.getElementById('pauseOverlay'); if (pauseEl) pauseEl.style.display = 'none';
         document.getElementById('gameOverScreen').style.display = 'flex'; playSound('hit');
     } else { playSound('hit'); showToast(`Terkena Serangan! (-${finalDmg} HP)`); }
     updateHUD();
@@ -1558,7 +1654,8 @@ function reducePlayerHp(amount) {
 function checkLevelVictory() {
     if (playerState.isVictory || playerState.isGameOver) return;
     if (enemies.length > 0 || (currentBoss && currentBoss.userData.hp > 0)) return;
-    playerState.isVictory = true; playerState.isPaused = true; resetJoystick();
+    playerState.isVictory = true; playerState.isPaused = true; manualPauseActive = false; syncPauseButtonUI(); resetJoystick();
+    const pauseEl = document.getElementById('pauseOverlay'); if (pauseEl) pauseEl.style.display = 'none';
     const bonus = 150 + currentLevelData.level * 75;
     const scoreBonus = 300 + currentLevelData.level * 100;
     playerState.gold += bonus; playerState.score += scoreBonus; updateHUD(); playSound('win');
@@ -1930,14 +2027,16 @@ function handleCatalogAction(tab, id) {
 }
 
 function openBuildMenu(category = 'weapon') {
-    resetJoystick(); playerState.isPaused = true;
+    resetJoystick(); manualPauseActive = false; syncPauseButtonUI();
+    const pauseEl = document.getElementById('pauseOverlay'); if (pauseEl) pauseEl.style.display = 'none';
+    playerState.isPaused = true;
     const searchEl = document.getElementById('catalogSearch'); if (searchEl) searchEl.value = '';
     const modal = document.getElementById('buildModal'); if (modal) modal.style.display = 'flex';
     switchCatalogTab(category);
 }
 
-function closeBuildModal() { const modal = document.getElementById('buildModal'); if (modal) modal.style.display = 'none'; playerState.isPaused = false; }
-function toggleSqlModal() { resetJoystick(); const m = document.getElementById('sqlModal'); if (!m) return; const isHidden = m.style.display === 'none' || !m.style.display; m.style.display = isHidden ? 'flex' : 'none'; playerState.isPaused = isHidden; }
+function closeBuildModal() { const modal = document.getElementById('buildModal'); if (modal) modal.style.display = 'none'; playerState.isPaused = manualPauseActive; }
+function toggleSqlModal() { resetJoystick(); const m = document.getElementById('sqlModal'); if (!m) return; const isHidden = m.style.display === 'none' || !m.style.display; m.style.display = isHidden ? 'flex' : 'none'; playerState.isPaused = isHidden || manualPauseActive; }
 
 function buildSelectedObject(type, cost, silentSound = false) {
     if (playerState.gold < cost) { playSound('hit'); showToast("Gold tidak cukup!"); closeBuildModal(); return; }
@@ -1953,14 +2052,16 @@ function buildSelectedObject(type, cost, silentSound = false) {
 }
 
 function openLevelSelect() {
-    resetJoystick(); playerState.isPaused = true;
+    resetJoystick(); manualPauseActive = false; syncPauseButtonUI();
+    const pauseEl = document.getElementById('pauseOverlay'); if (pauseEl) pauseEl.style.display = 'none';
+    playerState.isPaused = true;
     const containerEl = document.getElementById('levelContainer'); containerEl.innerHTML = '';
     gameLevels.forEach(lvl => {
         containerEl.innerHTML += `<div class="card bg-dark text-white p-3 m-1" style="width:210px; cursor:pointer; border:3px solid #${lvl.color.toString(16).padStart(6,'0')}" onclick="selectLevel(${lvl.level})"><h5 class="text-warning mb-1">${lvl.name}</h5><div class="small">${lvl.fullName}</div><div class="small text-warning mt-1">👑 ${lvl.boss.name}</div><div class="small text-info">Musuh: ${lvl.enemies}</div></div>`;
     });
     document.getElementById('levelSelectModal').style.display = 'flex';
 }
-function closeLevelSelect() { document.getElementById('levelSelectModal').style.display = 'none'; playerState.isPaused = false; }
+function closeLevelSelect() { document.getElementById('levelSelectModal').style.display = 'none'; playerState.isPaused = manualPauseActive; }
 function selectLevel(lvlNum) {
     currentLevelData = gameLevels.find(l => l.level === lvlNum);
     document.getElementById('hudLocationName').innerText = currentLevelData.name;
@@ -1975,15 +2076,32 @@ const mobileInput = { x: 0, y: 0, active: false, pointerId: null };
 let walkCycle = 0;
 
 window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeBuildModal(); closeLevelSelect(); const s = document.getElementById('sqlModal'); if (s && s.style.display === 'flex') toggleSqlModal(); return; }
-    if (playerState.isPaused) return;
     const k = e.key.toLowerCase();
+    if (k === 'p') {
+        const buildOpen = document.getElementById('buildModal')?.style.display === 'flex';
+        const levelOpen = document.getElementById('levelSelectModal')?.style.display === 'flex';
+        const sqlOpen = document.getElementById('sqlModal')?.style.display === 'flex';
+        const genderOpen = document.getElementById('genderModal')?.style.display === 'flex';
+        if (!buildOpen && !levelOpen && !sqlOpen && !genderOpen) {
+            e.preventDefault();
+            togglePauseGame();
+            return;
+        }
+    }
+    if (e.key === 'Escape') {
+        const pauseOpen = document.getElementById('pauseOverlay')?.style.display === 'flex';
+        if (pauseOpen) { setGamePaused(false); return; }
+        closeBuildModal(); closeLevelSelect();
+        const s = document.getElementById('sqlModal'); if (s && s.style.display === 'flex') toggleSqlModal();
+        return;
+    }
+    if (playerState.isPaused) return;
     if (k === 'w' || e.key === 'ArrowUp') keys.w = true;
     if (k === 's' || e.key === 'ArrowDown') keys.s = true;
     if (k === 'a' || e.key === 'ArrowLeft') keys.a = true;
     if (k === 'd' || e.key === 'ArrowRight') keys.d = true;
-    if (e.code === 'Space') keys.space = true;
-    if (e.key === 'Shift') keys.shift = true;
+    if (e.code === 'Space' || k === 'q' || e.key === 'PageUp') { e.preventDefault(); keys.space = true; }
+    if (e.key === 'Shift' || k === 'c' || e.key === 'PageDown') { e.preventDefault(); keys.shift = true; }
     if (e.key === 'Enter') shootBullet();
     if (k === 'e') interactVehicle();
 });
@@ -1993,8 +2111,8 @@ window.addEventListener('keyup', (e) => {
     if (k === 's' || e.key === 'ArrowDown') keys.s = false;
     if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
     if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
-    if (e.code === 'Space') keys.space = false;
-    if (e.key === 'Shift') keys.shift = false;
+    if (e.code === 'Space' || k === 'q' || e.key === 'PageUp') keys.space = false;
+    if (e.key === 'Shift' || k === 'c' || e.key === 'PageDown') keys.shift = false;
 });
 
 const joystickZone = document.getElementById('joystickZone'), joystickStick = document.getElementById('joystickStick');
@@ -2034,7 +2152,7 @@ function interactVehicle() {
             playerState.activeJetLivery = closest.userData.livery || 'galaxy';
             if (badge) badge.innerHTML = `<i class="bi bi-airplane-fill"></i> ${closest.userData.name}`;
             playSound('coin');
-            showToast(`Naik ${closest.userData.name}!`);
+            showToast(`Naik ${closest.userData.name}! Space/Q Naik • Shift/C Turun`);
         } else {
             showToast("Dekati jet di landasan atau tekan tombol JET!");
         }
@@ -2042,6 +2160,8 @@ function interactVehicle() {
         if (playerState.activeVehicle) {
             playerGroup.position.y = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
             playerState.activeVehicle.position.y = playerGroup.position.y;
+            playerState.activeVehicle.rotation.x = 0;
+            playerState.activeVehicle.rotation.z = 0;
         }
         playerState.mode = 'walk';
         playerState.activeVehicle = null;
@@ -2200,11 +2320,13 @@ function animate() {
     }
 
     if (isJetMode) {
-        if (keys.space) playerGroup.position.y = Math.min(48, playerGroup.position.y + 0.42);
-        if (keys.shift) playerGroup.position.y = Math.max(getTerrainHeight(playerGroup.position.x, playerGroup.position.z), playerGroup.position.y - 0.42);
+        let pitchTarget = 0;
+        if (keys.space) { playerGroup.position.y = Math.min(52, playerGroup.position.y + 0.45); pitchTarget = -0.24; }
+        if (keys.shift) { playerGroup.position.y = Math.max(getTerrainHeight(playerGroup.position.x, playerGroup.position.z), playerGroup.position.y - 0.45); pitchTarget = 0.22; }
         const jet = playerState.activeVehicle;
         jet.position.copy(playerGroup.position);
         jet.rotation.y = playerGroup.rotation.y;
+        jet.rotation.x = THREE.MathUtils.lerp(jet.rotation.x, pitchTarget, 0.16);
         jet.rotation.z = THREE.MathUtils.lerp(jet.rotation.z, -mobileInput.x * 0.45 - ((keys.d ? 1 : 0) - (keys.a ? 1 : 0)) * 0.35, 0.15);
         if (Array.isArray(jet.userData.flames)) {
             const scaleZ = isMoving || keys.space ? 1.15 + Math.sin(performance.now() * 0.04) * 0.28 : 0.45;
@@ -2355,6 +2477,8 @@ function selectGender(gender) {
     scene.add(playerGroup);
     speechBubbleSprite = null;
     document.getElementById('genderModal').style.display = 'none';
+    manualPauseActive = false;
+    syncPauseButtonUI();
     playerState.isPaused = false;
     playSound('coin');
     showToast(`Selamat bermain! Jet stealth siap dipakai di tombol JET!`);
@@ -2367,4 +2491,4 @@ function updateHUD() {
     document.getElementById('hudEnemies').innerText = enemies.length + EnemyAirSystem.getCount() + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
-function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
+function restartGame() { resetJoystick(); manualPauseActive = false; syncPauseButtonUI(); const pauseEl = document.getElementById('pauseOverlay'); if (pauseEl) pauseEl.style.display = 'none'; playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
