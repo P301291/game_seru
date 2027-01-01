@@ -271,13 +271,17 @@ function buildEnvironmentForLevel(levelObj) {
     }
 }
 
-// --- Speech Bubble 3D untuk Tiruan Suara Pemain ---
+// --- Speech Bubble 3D untuk Tiruan Suara Pemain (Anti-Loop & Anti-Echo) ---
 let speechBubbleSprite = null;
 let speechBubbleTimeout = null;
 let speechAnimUntil = 0;
 let voiceMimicEnabled = true;
 let recognition = null;
 let isListening = false;
+let lastMimicText = '';
+let lastMimicAt = 0;
+let isSpeakingMimic = false;
+let restartMicTimer = null;
 
 function createSpeechBubbleTexture(text) {
     const c = document.createElement('canvas');
@@ -328,22 +332,60 @@ function attachSpeechBubbleToPlayer(text) {
     }, 3400);
 }
 
+function safeStopRecognition() {
+    clearTimeout(restartMicTimer);
+    if (!recognition) return;
+    try { recognition.onend = null; recognition.stop(); } catch (e) {}
+}
+
+function safeStartRecognition(delay = 0) {
+    clearTimeout(restartMicTimer);
+    if (!recognition || !isListening || isSpeakingMimic) return;
+    restartMicTimer = setTimeout(() => {
+        if (!recognition || !isListening || isSpeakingMimic || playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
+        recognition.onend = () => {
+            if (isListening && !isSpeakingMimic) safeStartRecognition(300);
+        };
+        try { recognition.start(); } catch (e) {}
+    }, delay);
+}
+
 function mimicPlayerSpeech(transcript) {
-    const clean = (transcript || '').trim();
+    const clean = (transcript || '').trim().replace(/\s+/g, ' ');
     if (!clean) return;
+
+    const now = performance.now();
+    const norm = clean.toLowerCase();
+    if (norm === lastMimicText && (now - lastMimicAt) < 3500) return;
+    lastMimicText = norm;
+    lastMimicAt = now;
+
     appendGameLog(`Kamu: "${clean}"`);
     attachSpeechBubbleToPlayer(`"${clean}"`);
-    speechAnimUntil = performance.now() + Math.min(3500, Math.max(1200, clean.length * 75));
+    speechAnimUntil = now + Math.min(3200, Math.max(1100, clean.length * 70));
 
     if (voiceMimicEnabled && 'speechSynthesis' in window) {
         try {
+            safeStopRecognition();
             window.speechSynthesis.cancel();
+
             const utter = new SpeechSynthesisUtterance(clean);
             utter.lang = 'id-ID';
             utter.rate = 1.05;
             utter.pitch = playerState.gender === 'female' ? 1.25 : 0.95;
+
+            utter.onstart = () => { isSpeakingMimic = true; };
+            utter.onend = utter.onerror = () => {
+                isSpeakingMimic = false;
+                lastMimicAt = performance.now();
+                safeStartRecognition(450);
+            };
+
             window.speechSynthesis.speak(utter);
-        } catch (e) {}
+        } catch (e) {
+            isSpeakingMimic = false;
+            safeStartRecognition(450);
+        }
     }
 }
 
@@ -353,16 +395,27 @@ function setupVoiceRecognition() {
     recognition = new SR();
     recognition.lang = 'id-ID';
     recognition.interimResults = false;
-    recognition.continuous = true;
+    recognition.continuous = false;
 
     recognition.onresult = (event) => {
-        const last = event.results[event.results.length - 1];
-        if (last && last[0]) mimicPlayerSpeech(last[0].transcript);
+        if (isSpeakingMimic) return;
+        const res = event.results[event.results.length - 1];
+        if (res && res[0] && res.isFinal) {
+            mimicPlayerSpeech(res[0].transcript);
+        }
     };
-    recognition.onerror = () => { isListening = false; updateMicButtonUI(); };
+
+    recognition.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+            isListening = false;
+            updateMicButtonUI();
+            showToast('Izin mikrofon ditolak browser.');
+        }
+    };
+
     recognition.onend = () => {
-        if (isListening && !playerState.isGameOver && !playerState.isVictory) {
-            try { recognition.start(); } catch (e) { isListening = false; updateMicButtonUI(); }
+        if (isListening && !isSpeakingMimic) {
+            safeStartRecognition(300);
         }
     };
 }
@@ -380,18 +433,16 @@ function toggleVoiceMimic() {
         return;
     }
     if (!isListening) {
-        try {
-            isListening = true;
-            voiceMimicEnabled = true;
-            recognition.start();
-            playSound('coin');
-            showToast('Karakter siap menirukan omonganmu!');
-        } catch (e) {
-            isListening = false;
-        }
+        isListening = true;
+        voiceMimicEnabled = true;
+        lastMimicText = '';
+        safeStartRecognition(0);
+        playSound('coin');
+        showToast('Mode tiru aktif (1x per perintah).');
     } else {
         isListening = false;
-        try { recognition.stop(); } catch (e) {}
+        isSpeakingMimic = false;
+        safeStopRecognition();
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         showToast('Mode tiru suara dimatikan.');
     }
@@ -1180,7 +1231,6 @@ function animate() {
     animatedProps.forEach(item => { item.mesh.rotation[item.axis] += item.speed; });
     if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
 
-    // Animasi mulut & bubble saat menirukan suara pemain
     const mouth = playerGroup.getObjectByName("playerMouth");
     if (mouth) {
         if (performance.now() < speechAnimUntil) {
