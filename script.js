@@ -224,7 +224,7 @@ scene.add(dirLight);
 scene.add(dirLight.target);
 
 let playerState = {
-    gender: 'male', level: 1, hp: 100, maxHp: 100, gold: 350,
+    gender: 'male', level: 1, hp: 100, maxHp: 100, gold: 350, score: 0,
     currentWeapon: 'Pistol Standard', weaponType: 'bullet', weaponDmg: 30,
     mode: 'walk', activeVehicle: null, isGameOver: false, isVictory: false, isPaused: true,
     invulnUntil: 0
@@ -645,6 +645,17 @@ function injectVoiceDockButton() {
     dock.appendChild(btn);
 }
 
+function injectScoreHudBadge() {
+    if (document.getElementById('hudScore')) return;
+    const goldEl = document.getElementById('hudGold');
+    const host = (goldEl && goldEl.parentElement) || document.querySelector('.hud-top-bar') || document.body;
+    const badge = document.createElement('div');
+    badge.className = 'hud-pill';
+    badge.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(15,23,42,0.82);color:#fef08a;font-weight:800;font-size:0.82rem;border:1.5px solid rgba(250,204,21,0.55);margin-left:6px;';
+    badge.innerHTML = `<span>⭐ POIN</span><span id="hudScore">0</span>`;
+    host.appendChild(badge);
+}
+
 function createCharacterMesh(gender = 'male', type = 'player') {
     const charGroup = new THREE.Group();
     const isEnemy = type === 'enemy';
@@ -789,6 +800,7 @@ let playerGroup = createCharacterMesh('male', 'player'); playerGroup.position.se
 let shibaPet = createShibaPet(); shibaPet.position.set(2.4, 0, -1.2); scene.add(shibaPet);
 injectVoiceDockButton();
 injectLandscapePromptButton();
+injectScoreHudBadge();
 setupVoiceRecognition();
 
 function callPet() { shibaPet.position.set(playerGroup.position.x + 2.2, playerGroup.position.y, playerGroup.position.z - 1.0); playSound('coin'); showToast("Guk! Shiba Inu mendekat!"); }
@@ -853,6 +865,144 @@ function spawnCoins(amount = 45) {
 }
 spawnCoins(45);
 
+// --- Kotak Harta Karun & Kado / Kotak Misteri ---
+const treasureChests = [];
+const mysteryGifts = [];
+
+function createTreasureChestMesh() {
+    const g = new THREE.Group();
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.25 });
+
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.95, 1.15), woodMat);
+    base.position.y = 0.48; base.castShadow = true;
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.42, 1.22), woodMat);
+    lid.position.y = 1.12; lid.castShadow = true;
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.22), goldMat);
+    lock.position.set(0, 0.92, 0.62);
+    const trimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.35, 1.26), goldMat);
+    trimL.position.set(-0.68, 0.68, 0);
+    const trimR = trimL.clone(); trimR.position.x = 0.68;
+
+    g.add(base, lid, lock, trimL, trimR);
+    return g;
+}
+
+function createMysteryGiftMesh(variant = 0) {
+    const g = new THREE.Group();
+    const palette = [
+        { box: 0xec4899, ribbon: 0xfef08a },
+        { box: 0x06b6d4, ribbon: 0xf8fafc },
+        { box: 0x8b5cf6, ribbon: 0x4ade80 }
+    ];
+    const theme = palette[variant % palette.length];
+
+    const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.25, 1.25, 1.25),
+        new THREE.MeshStandardMaterial({ color: theme.box, roughness: 0.4 })
+    );
+    box.position.y = 0.65; box.castShadow = true;
+
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: theme.ribbon, metalness: 0.35, roughness: 0.3 });
+    const ribA = new THREE.Mesh(new THREE.BoxGeometry(1.31, 1.29, 0.24), ribbonMat); ribA.position.y = 0.65;
+    const ribB = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.29, 1.31), ribbonMat); ribB.position.y = 0.65;
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.08, 8, 14), ribbonMat); bow.position.y = 1.38;
+
+    g.add(box, ribA, ribB, bow);
+    return g;
+}
+
+function spawnTreasureChests(amount = 8) {
+    treasureChests.forEach(item => scene.remove(item.mesh));
+    treasureChests.length = 0;
+
+    for (let i = 0; i < amount; i++) {
+        const mesh = createTreasureChestMesh();
+        let rx = (Math.random() - 0.5) * 170;
+        let rz = (Math.random() - 0.5) * 170;
+        if (Math.hypot(rx, rz) < 18) rx += 24;
+        mesh.position.set(rx, getTerrainHeight(rx, rz), rz);
+        mesh.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(mesh);
+        treasureChests.push({ mesh, baseY: mesh.position.y, phase: Math.random() * Math.PI * 2 });
+    }
+}
+
+function spawnMysteryGifts(amount = 14) {
+    mysteryGifts.forEach(item => scene.remove(item.mesh));
+    mysteryGifts.length = 0;
+
+    for (let i = 0; i < amount; i++) {
+        const mesh = createMysteryGiftMesh(i);
+        let rx = (Math.random() - 0.5) * 175;
+        let rz = (Math.random() - 0.5) * 175;
+        if (Math.hypot(rx, rz) < 16) rz -= 22;
+        mesh.position.set(rx, getTerrainHeight(rx, rz) + 0.35, rz);
+        mesh.rotation.y = Math.random() * Math.PI * 2;
+        scene.add(mesh);
+        mysteryGifts.push({ mesh, baseY: mesh.position.y, phase: Math.random() * Math.PI * 2 });
+    }
+}
+
+spawnTreasureChests(8);
+spawnMysteryGifts(14);
+
+function claimTreasureChest(index) {
+    const item = treasureChests[index];
+    if (!item) return;
+
+    const goldReward = 80 + currentLevelData.level * 15;
+    const scoreReward = 250 + currentLevelData.level * 50;
+
+    playerState.gold += goldReward;
+    playerState.score += scoreReward;
+
+    spawnExplosionEffect(item.mesh.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xfacc15, 18);
+    scene.remove(item.mesh);
+    treasureChests.splice(index, 1);
+
+    playSound('win');
+    updateHUD();
+    showToast(`💎 Harta Karun! +${scoreReward} Poin & +${goldReward} Gold`);
+    appendGameLog(`Membuka Kotak Harta Karun (+${scoreReward} Poin, +${goldReward} Gold).`);
+}
+
+function claimMysteryGift(index) {
+    const item = mysteryGifts[index];
+    if (!item) return;
+
+    const baseScore = 120 + currentLevelData.level * 25;
+    const roll = Math.random();
+    let bonusText = '';
+
+    if (roll < 0.45) {
+        const g = 45 + currentLevelData.level * 10;
+        playerState.gold += g;
+        playerState.score += baseScore;
+        bonusText = `+${baseScore} Poin & +${g} Gold`;
+        playSound('coin');
+    } else if (roll < 0.75) {
+        const heal = 30;
+        playerState.hp = Math.min(playerState.maxHp, playerState.hp + heal);
+        playerState.score += baseScore + 40;
+        bonusText = `+${baseScore + 40} Poin & +${heal} HP`;
+        playSound('heal');
+    } else {
+        bonusMoveSpeed = Math.min(0.45, bonusMoveSpeed + 0.06);
+        playerState.score += baseScore + 80;
+        bonusText = `+${baseScore + 80} Poin & Boost Lari`;
+        playSound('win');
+    }
+
+    spawnExplosionEffect(item.mesh.position.clone().add(new THREE.Vector3(0, 0.9, 0)), 0x38bdf8, 16);
+    scene.remove(item.mesh);
+    mysteryGifts.splice(index, 1);
+
+    updateHUD();
+    showToast(`🎁 Kado Misteri! ${bonusText}`);
+    appendGameLog(`Membuka Kado/Kotak Misteri (${bonusText}).`);
+}
+
 const lifeCrystals = [];
 function spawnCrystals(amount = 18) {
     lifeCrystals.forEach(c => scene.remove(c)); lifeCrystals.length = 0;
@@ -876,6 +1026,16 @@ function renderMinimap() {
     enemies.forEach(e => {
         const dx = (e.position.x - playerGroup.position.x) * scale, dz = (e.position.z - playerGroup.position.z) * scale;
         if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 3, 0, Math.PI * 2); ctxMap.fill(); }
+    });
+    ctxMap.fillStyle = '#f59e0b';
+    treasureChests.forEach(c => {
+        const dx = (c.mesh.position.x - playerGroup.position.x) * scale, dz = (c.mesh.position.z - playerGroup.position.z) * scale;
+        if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.rect(center + dx - 3, center + dz - 3, 6, 6); ctxMap.fill(); }
+    });
+    ctxMap.fillStyle = '#ec4899';
+    mysteryGifts.forEach(g => {
+        const dx = (g.mesh.position.x - playerGroup.position.x) * scale, dz = (g.mesh.position.z - playerGroup.position.z) * scale;
+        if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 3.2, 0, Math.PI * 2); ctxMap.fill(); }
     });
     if (currentBoss && currentBoss.userData.hp > 0) {
         const dx = (currentBoss.position.x - playerGroup.position.x) * scale, dz = (currentBoss.position.z - playerGroup.position.z) * scale;
@@ -915,11 +1075,12 @@ function checkLevelVictory() {
     if (enemies.length > 0 || (currentBoss && currentBoss.userData.hp > 0)) return;
     playerState.isVictory = true; playerState.isPaused = true; resetJoystick();
     const bonus = 150 + currentLevelData.level * 75;
-    playerState.gold += bonus; updateHUD(); playSound('win');
+    const scoreBonus = 300 + currentLevelData.level * 100;
+    playerState.gold += bonus; playerState.score += scoreBonus; updateHUD(); playSound('win');
     document.getElementById('victorySubtitle').innerText = `${currentLevelData.boss.name} & semua musuh berhasil dikalahkan!`;
-    document.getElementById('victoryBonus').innerText = `Bonus +${bonus} Gold`;
+    document.getElementById('victoryBonus').innerText = `Bonus +${bonus} Gold & +${scoreBonus} Poin`;
     document.getElementById('victoryScreen').style.display = 'flex';
-    appendGameLog(`MENANG! ${currentLevelData.boss.name} tumbang (+${bonus} Gold).`);
+    appendGameLog(`MENANG! ${currentLevelData.boss.name} tumbang (+${bonus} Gold, +${scoreBonus} Poin).`);
 }
 
 function advanceToNextLevel() {
@@ -1319,7 +1480,8 @@ function selectLevel(lvlNum) {
     currentLevelData = gameLevels.find(l => l.level === lvlNum);
     document.getElementById('hudLocationName').innerText = currentLevelData.name;
     buildEnvironmentForLevel(currentLevelData); spawnEnemiesForLevel(currentLevelData.enemies);
-    spawnCoins(45); spawnCrystals(18); playSound('coin'); closeLevelSelect();
+    spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18);
+    playSound('coin'); closeLevelSelect();
     showToast(`${currentLevelData.name} — Lawan ${currentLevelData.boss.name}!`);
 }
 
@@ -1564,7 +1726,8 @@ function animate() {
                 scene.remove(currentBoss);
                 currentBoss = null;
                 playerState.gold += 150;
-                showToast(`${currentLevelData.boss.name} Kalah! (+150 Gold)`);
+                playerState.score += 500;
+                showToast(`${currentLevelData.boss.name} Kalah! +500 Poin & +150 Gold`);
             }
             updateBossHUD(); updateHUD(); checkLevelVictory(); scene.remove(b); bullets.splice(i, 1); hit = true;
         }
@@ -1581,6 +1744,7 @@ function animate() {
                                     scene.remove(enemies[k]);
                                     enemies.splice(k, 1);
                                     playerState.gold += 30;
+                                    playerState.score += 75;
                                 }
                             }
                         }
@@ -1593,6 +1757,7 @@ function animate() {
                             scene.remove(enemies[j]);
                             enemies.splice(j, 1);
                             playerState.gold += 30;
+                            playerState.score += 75;
                             updateHUD();
                             checkLevelVictory();
                         }
@@ -1623,7 +1788,28 @@ function animate() {
         }
     }
 
-    coins.forEach((c, i) => { c.rotation.z += 0.05; if (playerGroup.position.distanceTo(c.position) < 1.8) { scene.remove(c); coins.splice(i, 1); playerState.gold += 25; playSound('coin'); updateHUD(); } });
+    coins.forEach((c, i) => {
+        c.rotation.z += 0.05;
+        if (playerGroup.position.distanceTo(c.position) < 1.8) {
+            scene.remove(c); coins.splice(i, 1);
+            playerState.gold += 25; playerState.score += 10;
+            playSound('coin'); updateHUD();
+        }
+    });
+
+    const tLoot = performance.now() * 0.003;
+    for (let i = treasureChests.length - 1; i >= 0; i--) {
+        const c = treasureChests[i];
+        c.mesh.position.y = c.baseY + Math.sin(tLoot + c.phase) * 0.22;
+        if (playerGroup.position.distanceTo(c.mesh.position) < 2.6) claimTreasureChest(i);
+    }
+    for (let i = mysteryGifts.length - 1; i >= 0; i--) {
+        const g = mysteryGifts[i];
+        g.mesh.rotation.y += 0.035;
+        g.mesh.position.y = g.baseY + Math.sin(tLoot * 1.3 + g.phase) * 0.3;
+        if (playerGroup.position.distanceTo(g.mesh.position) < 2.3) claimMysteryGift(i);
+    }
+
     lifeCrystals.forEach((c, i) => { c.rotation.y += 0.05; if (playerGroup.position.distanceTo(c.position) < 1.8) { scene.remove(c); lifeCrystals.splice(i, 1); playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35); playSound('heal'); updateHUD(); } });
 
     dirLight.position.set(playerGroup.position.x + 80, playerGroup.position.y + 130, playerGroup.position.z + 70); dirLight.target.position.copy(playerGroup.position);
@@ -1648,6 +1834,12 @@ function selectGender(gender) {
     playSound('coin');
     showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name}!`);
 }
-function updateHUD() { document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp; document.getElementById('hudGold').innerText = playerState.gold; document.getElementById('hudEnemies').innerText = enemies.length + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0); }
+function updateHUD() {
+    document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp;
+    document.getElementById('hudGold').innerText = playerState.gold;
+    const hudScore = document.getElementById('hudScore');
+    if (hudScore) hudScore.innerText = playerState.score;
+    document.getElementById('hudEnemies').innerText = enemies.length + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
+}
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
-function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); updateHUD(); }
+function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
