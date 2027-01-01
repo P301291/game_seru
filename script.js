@@ -89,12 +89,12 @@ renderer.setSize(Math.max(container.clientWidth, 320), Math.max(container.client
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 
-const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x365314, 0.85);
+const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0x365314, 0.88);
 scene.add(hemiLight);
 
-const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.3);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
 dirLight.position.set(100, 180, 90);
 dirLight.castShadow = true;
 dirLight.shadow.mapSize.width = 2048;
@@ -112,7 +112,8 @@ scene.add(dirLight.target);
 let playerState = {
     gender: 'male', level: 1, hp: 100, maxHp: 100, gold: 350,
     currentWeapon: 'Pistol Standard', weaponType: 'bullet', weaponDmg: 30,
-    mode: 'walk', activeVehicle: null, isGameOver: false, isVictory: false, isPaused: true
+    mode: 'walk', activeVehicle: null, isGameOver: false, isVictory: false, isPaused: true,
+    invulnUntil: 0
 };
 
 const collisionBoxes = [];
@@ -124,6 +125,61 @@ let activeCatalogTab = 'weapon';
 let bonusMoveSpeed = 0;
 let lastShotAt = 0;
 let currentBoss = null;
+
+// --- Tekstur Prosedural Realistis ---
+function makePatternTexture(baseHex, lineHex, mode = 'brick', repeatX = 2, repeatY = 2) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#' + baseHex.toString(16).padStart(6, '0');
+    ctx.fillRect(0, 0, 256, 256);
+
+    if (mode === 'brick') {
+        ctx.strokeStyle = '#' + lineHex.toString(16).padStart(6, '0');
+        ctx.lineWidth = 3;
+        const rows = 8;
+        const rh = 256 / rows;
+        for (let r = 0; r < rows; r++) {
+            const y = r * rh;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+            const offset = (r % 2) * 32;
+            for (let x = offset; x < 256; x += 64) {
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + rh); ctx.stroke();
+            }
+        }
+    } else if (mode === 'wood') {
+        ctx.strokeStyle = '#' + lineHex.toString(16).padStart(6, '0');
+        ctx.lineWidth = 2;
+        for (let y = 0; y < 256; y += 16) {
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+        }
+    } else if (mode === 'roof') {
+        ctx.fillStyle = '#' + lineHex.toString(16).padStart(6, '0');
+        for (let y = 0; y < 256; y += 24) {
+            for (let x = 0; x < 256; x += 32) {
+                const shift = ((y / 24) % 2) * 16;
+                ctx.fillRect(x + shift, y, 26, 14);
+            }
+        }
+    }
+
+    for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.08)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    return tex;
+}
+
+const MAT_BRICK_RED = new THREE.MeshStandardMaterial({ map: makePatternTexture(0x9f3a2b, 0xd6c7b2, 'brick', 2, 2), roughness: 0.85 });
+const MAT_STONE = new THREE.MeshStandardMaterial({ map: makePatternTexture(0x8a94a6, 0x475569, 'brick', 2, 2), roughness: 0.9 });
+const MAT_WOOD = new THREE.MeshStandardMaterial({ map: makePatternTexture(0x854d27, 0x451a03, 'wood', 2, 2), roughness: 0.82 });
+const MAT_ROOF_RED = new THREE.MeshStandardMaterial({ map: makePatternTexture(0xb91c1c, 0x7f1d1d, 'roof', 2, 2), roughness: 0.72 });
+const MAT_ROOF_BLUE = new THREE.MeshStandardMaterial({ map: makePatternTexture(0x1d4ed8, 0x1e3a8a, 'roof', 2, 2), roughness: 0.72 });
+const MAT_GLASS = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.75, roughness: 0.12, transparent: true, opacity: 0.72 });
+const MAT_WINDOW_GLOW = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.45, roughness: 0.25 });
 
 function getTerrainHeight(x, z) {
     if (Math.abs(x) < 18 || Math.abs(z) < 18) return 0;
@@ -184,14 +240,14 @@ function buildParkProps() {
         arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.14, -5 - i * 4.5); scene.add(arrow); dynamicEnvironment.push(arrow);
     }
     const fountain = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6, 1.1, 20), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })); base.position.y = 0.55; base.castShadow = true; fountain.add(base);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6, 1.1, 20), MAT_STONE); base.position.y = 0.55; base.castShadow = true; fountain.add(base);
     const water = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 4.8, 0.9, 20), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1 })); water.position.y = 0.72; fountain.add(water);
     fountain.position.set(0, 0, -40); scene.add(fountain); dynamicEnvironment.push(fountain);
 }
 
 function createVariedFlora(x, z, lvl) {
     const floraGroup = new THREE.Group();
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.6, 7), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })); trunk.position.y = 1.8; floraGroup.add(trunk);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.6, 3.6, 7), MAT_WOOD); trunk.position.y = 1.8; floraGroup.add(trunk);
     const leafColor = lvl === 3 ? 0xf8fafc : (lvl === 6 ? 0xea580c : 0x16a34a);
     const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6), new THREE.MeshStandardMaterial({ color: leafColor, roughness: 0.75 })); crown.position.y = 4.2; crown.castShadow = true; floraGroup.add(crown);
     floraGroup.position.set(x, getTerrainHeight(x, z), z);
@@ -213,6 +269,145 @@ function buildEnvironmentForLevel(levelObj) {
         const rx = (Math.random() - 0.5) * 320, rz = (Math.random() - 0.5) * 320;
         if (Math.abs(rx) > 16 && Math.abs(rz) > 16) { const tree = createVariedFlora(rx, rz, levelObj.level); scene.add(tree); dynamicEnvironment.push(tree); }
     }
+}
+
+// --- Speech Bubble 3D untuk Tiruan Suara Pemain ---
+let speechBubbleSprite = null;
+let speechBubbleTimeout = null;
+let speechAnimUntil = 0;
+let voiceMimicEnabled = true;
+let recognition = null;
+let isListening = false;
+
+function createSpeechBubbleTexture(text) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 160;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(16, 12, 480, 104, 28);
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(236, 116); ctx.lineTo(276, 116); ctx.lineTo(256, 150); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 30px Fredoka, Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const clipped = text.length > 34 ? text.slice(0, 33) + '…' : text;
+    ctx.fillText(clipped, 256, 64);
+
+    return new THREE.CanvasTexture(c);
+}
+
+function attachSpeechBubbleToPlayer(text) {
+    if (!playerGroup) return;
+    if (!speechBubbleSprite) {
+        const mat = new THREE.SpriteMaterial({ map: createSpeechBubbleTexture(text), transparent: true, depthTest: false });
+        speechBubbleSprite = new THREE.Sprite(mat);
+        speechBubbleSprite.scale.set(5.4, 1.7, 1);
+        speechBubbleSprite.renderOrder = 999;
+        playerGroup.add(speechBubbleSprite);
+    } else {
+        speechBubbleSprite.material.map.dispose();
+        speechBubbleSprite.material.map = createSpeechBubbleTexture(text);
+        speechBubbleSprite.material.needsUpdate = true;
+    }
+    speechBubbleSprite.position.set(0, 4.35, 0);
+    speechBubbleSprite.visible = true;
+
+    clearTimeout(speechBubbleTimeout);
+    speechBubbleTimeout = setTimeout(() => {
+        if (speechBubbleSprite) speechBubbleSprite.visible = false;
+    }, 3400);
+}
+
+function mimicPlayerSpeech(transcript) {
+    const clean = (transcript || '').trim();
+    if (!clean) return;
+    appendGameLog(`Kamu: "${clean}"`);
+    attachSpeechBubbleToPlayer(`"${clean}"`);
+    speechAnimUntil = performance.now() + Math.min(3500, Math.max(1200, clean.length * 75));
+
+    if (voiceMimicEnabled && 'speechSynthesis' in window) {
+        try {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.lang = 'id-ID';
+            utter.rate = 1.05;
+            utter.pitch = playerState.gender === 'female' ? 1.25 : 0.95;
+            window.speechSynthesis.speak(utter);
+        } catch (e) {}
+    }
+}
+
+function setupVoiceRecognition() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    recognition = new SR();
+    recognition.lang = 'id-ID';
+    recognition.interimResults = false;
+    recognition.continuous = true;
+
+    recognition.onresult = (event) => {
+        const last = event.results[event.results.length - 1];
+        if (last && last[0]) mimicPlayerSpeech(last[0].transcript);
+    };
+    recognition.onerror = () => { isListening = false; updateMicButtonUI(); };
+    recognition.onend = () => {
+        if (isListening && !playerState.isGameOver && !playerState.isVictory) {
+            try { recognition.start(); } catch (e) { isListening = false; updateMicButtonUI(); }
+        }
+    };
+}
+
+function updateMicButtonUI() {
+    const btn = document.getElementById('btnVoiceMimic');
+    if (!btn) return;
+    btn.innerHTML = `<div class="dock-icon">${isListening ? '🎙️' : '🔇'}</div><span>${isListening ? 'MIC ON' : 'TIRU'}</span>`;
+}
+
+function toggleVoiceMimic() {
+    if (!recognition) setupVoiceRecognition();
+    if (!recognition) {
+        showToast('Browser tidak mendukung SpeechRecognition.');
+        return;
+    }
+    if (!isListening) {
+        try {
+            isListening = true;
+            voiceMimicEnabled = true;
+            recognition.start();
+            playSound('coin');
+            showToast('Karakter siap menirukan omonganmu!');
+        } catch (e) {
+            isListening = false;
+        }
+    } else {
+        isListening = false;
+        try { recognition.stop(); } catch (e) {}
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        showToast('Mode tiru suara dimatikan.');
+    }
+    updateMicButtonUI();
+}
+
+function injectVoiceDockButton() {
+    const dock = document.querySelector('.hud-bottom-dock');
+    if (!dock || document.getElementById('btnVoiceMimic')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dock-btn';
+    btn.id = 'btnVoiceMimic';
+    btn.onclick = toggleVoiceMimic;
+    btn.innerHTML = `<div class="dock-icon">🔇</div><span>TIRU</span>`;
+    dock.appendChild(btn);
 }
 
 function createCharacterMesh(gender = 'male', type = 'player') {
@@ -250,7 +445,9 @@ function createCharacterMesh(gender = 'male', type = 'player') {
     charGroup.add(eyeL, eyeR, pupilL, pupilR, browL, browR);
 
     const nose = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.22), skinMat); nose.position.set(0, 2.6, 0.62); charGroup.add(nose);
-    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isEnemy ? 0.42 : 0.32, 0.1, 0.08), mouthMat); mouth.position.set(0, 2.36, 0.56); charGroup.add(mouth);
+    const mouth = new THREE.Mesh(new THREE.BoxGeometry(isEnemy ? 0.42 : 0.32, 0.12, 0.09), mouthMat);
+    mouth.position.set(0, 2.36, 0.56); mouth.name = "playerMouth";
+    charGroup.add(mouth);
 
     const torso = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.45, 0.8), jacketMat); torso.position.y = 1.45; torso.castShadow = true; charGroup.add(torso);
 
@@ -355,6 +552,8 @@ function createShibaPet() {
 buildEnvironmentForLevel(currentLevelData);
 let playerGroup = createCharacterMesh('male', 'player'); playerGroup.position.set(0, 0, 0); scene.add(playerGroup);
 let shibaPet = createShibaPet(); shibaPet.position.set(2.4, 0, -1.2); scene.add(shibaPet);
+injectVoiceDockButton();
+setupVoiceRecognition();
 
 function callPet() { shibaPet.position.set(playerGroup.position.x + 2.2, playerGroup.position.y, playerGroup.position.z - 1.0); playSound('coin'); showToast("Guk! Shiba Inu mendekat!"); }
 
@@ -449,15 +648,24 @@ function renderMinimap() {
 }
 
 function enemyShoot(enemy, isBoss = false) {
-    const bullet = new THREE.Mesh(new THREE.SphereGeometry(isBoss ? 0.55 : 0.28, 8, 8), new THREE.MeshBasicMaterial({ color: isBoss ? 0xfacc15 : 0xef4444 }));
-    const dir = new THREE.Vector3().subVectors(playerGroup.position, enemy.position).normalize();
-    bullet.position.copy(enemy.position).add(new THREE.Vector3(0, isBoss ? 2.6 : 1.5, 0));
-    bullet.userData = { dir, life: 95, dmg: isBoss ? enemy.userData.dmg : 10 };
+    const bullet = new THREE.Mesh(
+        new THREE.SphereGeometry(isBoss ? 0.44 : 0.28, 8, 8),
+        new THREE.MeshBasicMaterial({ color: isBoss ? 0xfacc15 : 0xef4444 })
+    );
+    const originPos = enemy.position.clone().add(new THREE.Vector3(0, isBoss ? 2.6 : 1.5, 0));
+    const targetPos = playerGroup.position.clone().add(new THREE.Vector3(0, 1.65, 0));
+    const dir = new THREE.Vector3().subVectors(targetPos, originPos).normalize();
+    bullet.position.copy(originPos);
+    bullet.userData = { dir, life: 110, dmg: isBoss ? enemy.userData.dmg : 10, isBoss };
     scene.add(bullet); enemyBullets.push(bullet);
 }
 
 function reducePlayerHp(amount) {
     if (playerState.isGameOver || playerState.isVictory) return;
+    const now = performance.now();
+    if (now < playerState.invulnUntil) return;
+    playerState.invulnUntil = now + 350;
+
     playerState.hp -= amount;
     if (playerState.hp <= 0) {
         playerState.hp = 0; playerState.isGameOver = true; resetJoystick();
@@ -545,8 +753,7 @@ const ROBLOX_CATALOG = {
     ]
 };
 
-function addFencePerimeter(group, halfX, halfZ, color = 0x92400e) {
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
+function addFencePerimeter(group, halfX, halfZ, mat = MAT_WOOD) {
     const postGeo = new THREE.BoxGeometry(0.28, 1.15, 0.28);
     const railGeoX = new THREE.BoxGeometry(halfX * 2, 0.16, 0.14);
     const railGeoZ = new THREE.BoxGeometry(0.14, 0.16, halfZ * 2);
@@ -570,8 +777,18 @@ function addFencePerimeter(group, halfX, halfZ, color = 0x92400e) {
     }
 }
 
+function addWindowsRow(group, y, z, xs, mat = MAT_WINDOW_GLOW) {
+    xs.forEach(x => {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 0.18), MAT_WOOD);
+        frame.position.set(x, y, z);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 0.22), mat);
+        pane.position.set(x, y, z + 0.02);
+        group.add(frame, pane);
+    });
+}
+
 function addHarvestBasket(group, x, z) {
-    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.65, 10), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 }));
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 0.65, 10), MAT_WOOD);
     basket.position.set(x, 0.34, z); group.add(basket);
     const colors = [0xef4444, 0xfacc15, 0x22c55e, 0xa855f7];
     for (let i = 0; i < 6; i++) {
@@ -585,78 +802,87 @@ function addHarvestBasket(group, x, z) {
 function createHouseModel3D(type) {
     const obj = new THREE.Group();
     let colliderRadius = 3.2;
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 6.2), MAT_STONE); plinth.position.y = 0.17; plinth.receiveShadow = true; obj.add(plinth);
 
     if (type === 'house_classic') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 4.6), new THREE.MeshStandardMaterial({ color: 0xfef3c7 })); wall.position.y = 1.6; wall.castShadow = true; obj.add(wall);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.5, 4), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); roof.position.y = 4.45; roof.rotation.y = Math.PI / 4; obj.add(roof);
-        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, 0.8), new THREE.MeshStandardMaterial({ color: 0x7f1d1d })); chimney.position.set(1.6, 4.8, -1.0); obj.add(chimney);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.2), new THREE.MeshStandardMaterial({ color: 0x78350f })); door.position.set(0, 1.0, 2.32); obj.add(door);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.2, 4.6), MAT_BRICK_RED); wall.position.y = 1.9; wall.castShadow = true; obj.add(wall);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.5, 4), MAT_ROOF_RED); roof.position.y = 4.75; roof.rotation.y = Math.PI / 4; obj.add(roof);
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.8, 2.2, 0.8), MAT_STONE); chimney.position.set(1.6, 5.1, -1.0); obj.add(chimney);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.25), MAT_WOOD); door.position.set(0, 1.3, 2.34); obj.add(door);
+        addWindowsRow(obj, 2.1, 2.32, [-1.7, 1.7]);
     } else if (type === 'house_modern') {
-        const base = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.8, 5.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); base.position.y = 1.4; base.castShadow = true; obj.add(base);
-        const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 4.0), new THREE.MeshStandardMaterial({ color: 0x334155 })); top.position.set(-0.9, 4.0, -0.3); obj.add(top);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.7, roughness: 0.1 })); glass.position.set(0.8, 1.8, 2.58); obj.add(glass);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.8, 5.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })); base.position.y = 1.7; base.castShadow = true; obj.add(base);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 4.0), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })); top.position.set(-0.9, 4.3, -0.3); obj.add(top);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.25, 0.22), MAT_GLASS); glass.position.set(0.8, 1.8, 2.58); obj.add(glass);
+        addWindowsRow(obj, 4.3, 1.72, [-1.8, 0.0], MAT_GLASS);
     } else if (type === 'fort_stone') {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.6, 7.5), new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 })); wall.position.y = 1.8; wall.castShadow = true; obj.add(wall);
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.6, 7.5), MAT_STONE); wall.position.y = 2.0; wall.castShadow = true; obj.add(wall);
         [[-4.2, -3.7], [4.2, -3.7], [-4.2, 3.7], [4.2, 3.7]].forEach(([tx, tz]) => {
-            const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 6.2, 8), new THREE.MeshStandardMaterial({ color: 0x64748b })); tower.position.set(tx, 3.1, tz); obj.add(tower);
+            const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 6.2, 8), MAT_STONE); tower.position.set(tx, 3.3, tz); obj.add(tower);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.4, 8), MAT_ROOF_BLUE); cap.position.set(tx, 7.1, tz); obj.add(cap);
         });
         colliderRadius = 4.6;
     } else if (type === 'cyber_tower') {
-        const s1 = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.0, 6.5, 6), new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.6 })); s1.position.y = 3.25; obj.add(s1);
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.22, 8, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); ring.rotation.x = Math.PI / 2; ring.position.y = 6.6; obj.add(ring);
-        const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.5, 6.0, 6), new THREE.MeshStandardMaterial({ color: 0x818cf8 })); s2.position.y = 9.5; obj.add(s2);
+        const s1 = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.0, 6.5, 6), new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.65, roughness: 0.25 })); s1.position.y = 3.5; obj.add(s1);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.22, 8, 20), new THREE.MeshBasicMaterial({ color: 0x22d3ee })); ring.rotation.x = Math.PI / 2; ring.position.y = 6.8; obj.add(ring);
+        const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.5, 6.0, 6), new THREE.MeshStandardMaterial({ color: 0x818cf8, metalness: 0.5 })); s2.position.y = 9.8; obj.add(s2);
+        animatedProps.push({ mesh: ring, axis: 'z', speed: 0.035 });
         colliderRadius = 3.6;
     } else if (type === 'watch_tower') {
-        const legGeo = new THREE.BoxGeometry(0.45, 6.5, 0.45), mat = new THREE.MeshStandardMaterial({ color: 0x78350f });
-        [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([lx, lz]) => { const l = new THREE.Mesh(legGeo, mat); l.position.set(lx, 3.25, lz); obj.add(l); });
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 4.4), new THREE.MeshStandardMaterial({ color: 0xd97706 })); cabin.position.y = 7.4; obj.add(cabin);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.0, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b })); roof.position.y = 9.4; roof.rotation.y = Math.PI / 4; obj.add(roof);
+        const legGeo = new THREE.BoxGeometry(0.45, 6.5, 0.45);
+        [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([lx, lz]) => { const l = new THREE.Mesh(legGeo, MAT_WOOD); l.position.set(lx, 3.4, lz); obj.add(l); });
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 4.4), MAT_WOOD); cabin.position.y = 7.6; obj.add(cabin);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 2.0, 4), MAT_ROOF_RED); roof.position.y = 9.6; roof.rotation.y = Math.PI / 4; obj.add(roof);
+        addWindowsRow(obj, 7.6, 2.22, [-1.1, 1.1]);
     } else if (type === 'tavern') {
-        const hall = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.4, 5.4), new THREE.MeshStandardMaterial({ color: 0x92400e })); hall.position.y = 1.7; obj.add(hall);
-        const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 6.8, 3), new THREE.MeshStandardMaterial({ color: 0x451a03 })); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.position.y = 4.5; obj.add(roof);
-        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xfbbf24 })); mug.position.set(0, 4.5, 3.1); obj.add(mug);
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.4, 5.4), MAT_WOOD); hall.position.y = 1.9; obj.add(hall);
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(3.3, 3.3, 6.8, 3), MAT_ROOF_RED); roof.rotation.z = Math.PI / 2; roof.rotation.y = Math.PI / 2; roof.position.y = 4.7; obj.add(roof);
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xfbbf24 })); mug.position.set(0, 4.7, 3.1); obj.add(mug);
+        addWindowsRow(obj, 2.1, 2.72, [-2.0, 2.0]);
     } else if (type === 'blacksmith') {
-        const shop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.0, 4.8), new THREE.MeshStandardMaterial({ color: 0x475569 })); shop.position.y = 1.5; obj.add(shop);
-        const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 })); anvil.position.set(0, 0.5, 3.3); obj.add(anvil);
-        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 })); glow.position.set(2.2, 2.2, 2.5); obj.add(glow);
+        const shop = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.0, 4.8), MAT_STONE); shop.position.y = 1.7; obj.add(shop);
+        const anvil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.7, 0.7), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85 })); anvil.position.set(0, 0.65, 3.3); obj.add(anvil);
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf97316 })); glow.position.set(2.2, 2.3, 2.5); obj.add(glow);
     } else if (type === 'bunker') {
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(4.0, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.4 })); obj.add(dome);
-        const slit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.5), new THREE.MeshBasicMaterial({ color: 0xef4444 })); slit.position.set(0, 1.3, 3.8); obj.add(slit);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(4.0, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3f6212, metalness: 0.45, roughness: 0.7 })); dome.position.y = 0.25; obj.add(dome);
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.6, 0.5), new THREE.MeshBasicMaterial({ color: 0xef4444 })); slit.position.set(0, 1.4, 3.8); obj.add(slit);
     } else if (type === 'dojo') {
-        const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.6, 6.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); plat.position.y = 0.3; obj.add(plat);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b })); roof.position.y = 4.6; roof.rotation.y = Math.PI / 4; obj.add(roof);
-        const gate = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.45, 0.5), new THREE.MeshStandardMaterial({ color: 0xdc2626 })); gate.position.set(0, 4.1, 3.4); obj.add(gate);
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.6, 6.2), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); plat.position.y = 0.5; obj.add(plat);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.8, 4), new THREE.MeshStandardMaterial({ color: 0x1e293b })); roof.position.y = 4.8; roof.rotation.y = Math.PI / 4; obj.add(roof);
+        const gate = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.45, 0.5), MAT_ROOF_RED); gate.position.set(0, 4.3, 3.4); obj.add(gate);
     } else if (type === 'lighthouse') {
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 11, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); base.position.y = 5.5; obj.add(base);
-        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 2.4, 12), new THREE.MeshStandardMaterial({ color: 0xef4444 })); stripe.position.y = 6.2; obj.add(stripe);
-        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 1.6, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.y = 11.6; obj.add(lamp);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 2.6, 11, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); base.position.y = 5.6; obj.add(base);
+        const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 2.4, 12), MAT_ROOF_RED); stripe.position.y = 6.3; obj.add(stripe);
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 1.6, 8), MAT_WINDOW_GLOW); lamp.position.y = 11.7; obj.add(lamp);
+        animatedProps.push({ mesh: lamp, axis: 'y', speed: 0.05 });
     } else if (type === 'pagoda') {
         [0, 2.6, 5.2].forEach((y, idx) => {
             const w = 6.2 - idx * 1.4;
-            const tier = new THREE.Mesh(new THREE.BoxGeometry(w, 1.5, w), new THREE.MeshStandardMaterial({ color: 0xfef3c7 })); tier.position.y = y + 0.75; obj.add(tier);
-            const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.4, 4), new THREE.MeshStandardMaterial({ color: 0xb91c1c })); roof.position.y = y + 2.1; roof.rotation.y = Math.PI / 4; obj.add(roof);
+            const tier = new THREE.Mesh(new THREE.BoxGeometry(w, 1.5, w), new THREE.MeshStandardMaterial({ color: 0xfef3c7 })); tier.position.y = y + 1.0; obj.add(tier);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.4, 4), MAT_ROOF_RED); roof.position.y = y + 2.35; roof.rotation.y = Math.PI / 4; obj.add(roof);
         });
     } else if (type === 'observatory') {
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 4.2, 16), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })); cyl.position.y = 2.1; obj.add(cyl);
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(3.55, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0284c7 })); dome.position.y = 4.2; obj.add(dome);
-        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0x475569 })); scope.rotation.x = Math.PI / 3; scope.position.set(0, 7.2, 1.6); obj.add(scope);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.8, 4.2, 16), MAT_STONE); cyl.position.y = 2.3; obj.add(cyl);
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(3.55, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), MAT_ROOF_BLUE); dome.position.y = 4.4; obj.add(dome);
+        const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 4.2, 8), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.7 })); scope.rotation.x = Math.PI / 3; scope.position.set(0, 7.4, 1.6); obj.add(scope);
     } else if (type === 'crystal_hall') {
-        const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 0.6, 6), new THREE.MeshStandardMaterial({ color: 0x334155 })); floor.position.y = 0.3; obj.add(floor);
+        const floor = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 0.6, 6), MAT_STONE); floor.position.y = 0.4; obj.add(floor);
         for (let i = 0; i < 6; i++) {
             const a = (i / 6) * Math.PI * 2;
-            const shard = new THREE.Mesh(new THREE.ConeGeometry(0.75, 5.8, 5), new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0x701a75, emissiveIntensity: 0.45 }));
-            shard.position.set(Math.cos(a) * 3.5, 3.2, Math.sin(a) * 3.5); obj.add(shard);
+            const shard = new THREE.Mesh(new THREE.ConeGeometry(0.75, 5.8, 5), new THREE.MeshStandardMaterial({ color: 0xe879f9, emissive: 0x701a75, emissiveIntensity: 0.5, metalness: 0.4 }));
+            shard.position.set(Math.cos(a) * 3.5, 3.3, Math.sin(a) * 3.5); obj.add(shard);
         }
     } else if (type === 'arena_gate') {
-        const pL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 6.2, 1.6), new THREE.MeshStandardMaterial({ color: 0x64748b })); pL.position.set(-3.4, 3.1, 0);
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 6.2, 1.6), MAT_STONE); pL.position.set(-3.4, 3.2, 0);
         const pR = pL.clone(); pR.position.x = 3.4;
-        const arch = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.4, 1.8), new THREE.MeshStandardMaterial({ color: 0xd97706 })); arch.position.y = 6.6;
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.4, 1.8), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.4 })); arch.position.y = 6.7;
         obj.add(pL, pR, arch);
     } else {
-        const keep = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.6, 6.4), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 })); keep.position.y = 2.8; obj.add(keep);
+        const keep = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.6, 6.4), MAT_STONE); keep.position.y = 3.0; obj.add(keep);
+        addWindowsRow(obj, 3.6, 3.22, [-2.0, 0, 2.0]);
         [[-4.2, -3.6], [4.2, -3.6], [-4.2, 3.6], [4.2, 3.6]].forEach(([tx, tz]) => {
-            const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 9.2, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })); t.position.set(tx, 4.6, tz); obj.add(t);
-            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.8, 10), new THREE.MeshStandardMaterial({ color: 0x2563eb })); cap.position.set(tx, 10.6, tz); obj.add(cap);
+            const t = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 9.2, 10), MAT_STONE); t.position.set(tx, 4.7, tz); obj.add(t);
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(1.7, 2.8, 10), MAT_ROOF_BLUE); cap.position.set(tx, 10.7, tz); obj.add(cap);
         });
         colliderRadius = 5.2;
     }
@@ -666,17 +892,18 @@ function createHouseModel3D(type) {
 
 function createFarmModel3D(type) {
     const obj = new THREE.Group();
-    const soilMat = new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.95 });
-    const plot = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.25, 7.8), soilMat); plot.position.y = 0.12; obj.add(plot);
-    addFencePerimeter(obj, 4.2, 4.2, 0x92400e);
+    const soilMat = new THREE.MeshStandardMaterial({ map: makePatternTexture(0x5c2d16, 0x3b1b0c, 'wood', 3, 3), roughness: 0.95 });
+    const plot = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.28, 8.0), soilMat); plot.position.y = 0.14; plot.receiveShadow = true; obj.add(plot);
+    addFencePerimeter(obj, 4.2, 4.2, MAT_WOOD);
 
     if (type === 'farm_padi') {
         for (let r = -2.4; r <= 2.4; r += 1.2) {
-            const row = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.85, 0.45), new THREE.MeshStandardMaterial({ color: 0x84cc16 })); row.position.set(0, 0.55, r); obj.add(row);
+            const row = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.9, 0.52), new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.8 })); row.position.set(0, 0.6, r); obj.add(row);
         }
+        addHarvestBasket(obj, 3.2, 2.8);
     } else if (type === 'farm_apple') {
         [[-1.8, -1.5], [1.8, 1.5]].forEach(([tx, tz]) => {
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 2.6, 7), new THREE.MeshStandardMaterial({ color: 0x78350f })); trunk.position.set(tx, 1.3, tz); obj.add(trunk);
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 2.6, 7), MAT_WOOD); trunk.position.set(tx, 1.3, tz); obj.add(trunk);
             const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.0), new THREE.MeshStandardMaterial({ color: 0x16a34a })); crown.position.set(tx, 3.2, tz); obj.add(crown);
             for (let i = 0; i < 4; i++) {
                 const apple = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
@@ -685,14 +912,14 @@ function createFarmModel3D(type) {
         });
         addHarvestBasket(obj, 2.5, -2.2);
     } else if (type === 'greenhouse') {
-        const dome = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 5.6, 12, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.45 }));
+        const dome = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 5.6, 12, 1, false, 0, Math.PI), MAT_GLASS);
         dome.rotation.z = Math.PI / 2; dome.rotation.y = Math.PI / 2; dome.position.y = 0.3; obj.add(dome);
         for (let x = -1.8; x <= 1.8; x += 1.8) {
             const plant = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.6, 6), new THREE.MeshStandardMaterial({ color: 0x22c55e })); plant.position.set(x, 1.0, 0); obj.add(plant);
         }
     } else if (type === 'solar_garden') {
         [-1.8, 1.8].forEach(px => {
-            const panel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.8), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.7 }));
+            const panel = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.8), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.75 }));
             panel.rotation.x = -0.5; panel.position.set(px, 1.5, -1.2); obj.add(panel);
         });
         const rotor = new THREE.Group(); rotor.position.set(0, 3.6, 1.8);
@@ -736,7 +963,7 @@ function createFarmModel3D(type) {
             f.position.set(x, 0.55, z); obj.add(f);
         }
     } else if (type === 'orchid_dome') {
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 16, Math.PI), new THREE.MeshStandardMaterial({ color: 0x78350f })); arch.position.y = 0.3; obj.add(arch);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 16, Math.PI), MAT_WOOD); arch.position.y = 0.3; obj.add(arch);
         [-1.6, 0, 1.6].forEach(x => {
             const flower = new THREE.Mesh(new THREE.OctahedronGeometry(0.65), new THREE.MeshStandardMaterial({ color: 0xe879f9 })); flower.position.set(x, 1.2, 0); obj.add(flower);
         });
@@ -748,15 +975,15 @@ function createFarmModel3D(type) {
             obj.add(stem, cap);
         }
     } else if (type === 'bonsai_shrine') {
-        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4), new THREE.MeshStandardMaterial({ color: 0x64748b })); rock.position.y = 0.9; obj.add(rock);
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4), MAT_STONE); rock.position.y = 0.9; obj.add(rock);
         const crown = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.65, 2.2), new THREE.MeshStandardMaterial({ color: 0x15803d })); crown.position.y = 2.6; obj.add(crown);
-        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), new THREE.MeshBasicMaterial({ color: 0xfde047 })); lantern.position.set(2.2, 0.6, 1.8); obj.add(lantern);
+        const lantern = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 0.55), MAT_WINDOW_GLOW); lantern.position.set(2.2, 0.6, 1.8); obj.add(lantern);
     } else if (type === 'oasis_pond') {
         const water = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.1 })); water.position.y = 0.25; obj.add(water);
-        const well = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 1.0, 10), new THREE.MeshStandardMaterial({ color: 0x94a3b8 })); well.position.set(2.5, 0.6, -2.0); obj.add(well);
+        const well = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.8, 1.0, 10), MAT_STONE); well.position.set(2.5, 0.6, -2.0); obj.add(well);
         const palm = new THREE.Mesh(new THREE.ConeGeometry(1.6, 2.8, 5), new THREE.MeshStandardMaterial({ color: 0x16a34a })); palm.position.set(-2.4, 3.4, -1.8); obj.add(palm);
     } else {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 3.2, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 })); trunk.position.y = 1.6; obj.add(trunk);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 3.2, 8), MAT_WOOD); trunk.position.y = 1.6; obj.add(trunk);
         const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.9), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.35 })); crown.position.y = 4.6; obj.add(crown);
         const halo = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.12, 8, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a })); halo.rotation.x = Math.PI / 2; halo.position.y = 4.6; obj.add(halo);
         animatedProps.push({ mesh: halo, axis: 'z', speed: 0.03 });
@@ -953,6 +1180,19 @@ function animate() {
     animatedProps.forEach(item => { item.mesh.rotation[item.axis] += item.speed; });
     if (playerState.isPaused || playerState.isGameOver) { renderer.render(scene, camera); return; }
 
+    // Animasi mulut & bubble saat menirukan suara pemain
+    const mouth = playerGroup.getObjectByName("playerMouth");
+    if (mouth) {
+        if (performance.now() < speechAnimUntil) {
+            mouth.scale.y = 1.6 + Math.sin(performance.now() * 0.035) * 1.1;
+        } else {
+            mouth.scale.y = 1;
+        }
+    }
+    if (speechBubbleSprite && speechBubbleSprite.visible) {
+        speechBubbleSprite.quaternion.copy(camera.quaternion);
+    }
+
     const speed = ((playerState.mode === 'plane' ? 0.9 : 0.35) + (playerState.mode === 'walk' ? bonusMoveSpeed : 0)) * currentLevelData.speedMultiplier;
     const moveX = ((keys.d ? 1 : 0) - (keys.a ? 1 : 0) + mobileInput.x) * speed, moveZ = ((keys.s ? 1 : 0) - (keys.w ? 1 : 0) + mobileInput.y) * speed;
     if (Math.abs(moveX) > 0.02 || Math.abs(moveZ) > 0.02) {
@@ -1021,7 +1261,25 @@ function animate() {
         if (!hit && b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
     }
 
-    for (let i = enemyBullets.length - 1; i >= 0; i--) { const eb = enemyBullets[i]; eb.position.addScaledVector(eb.userData.dir, 0.55); eb.userData.life--; if (eb.position.distanceTo(playerGroup.position) < 1.8) { scene.remove(eb); enemyBullets.splice(i, 1); reducePlayerHp(eb.userData.dmg || 10); } else if (eb.userData.life <= 0) { scene.remove(eb); enemyBullets.splice(i, 1); } }
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i];
+        eb.position.addScaledVector(eb.userData.dir, eb.userData.isBoss ? 0.68 : 0.55);
+        eb.userData.life--;
+
+        const playerCenter = playerGroup.position.clone().add(new THREE.Vector3(0, 1.65, 0));
+        const hitRadius = eb.userData.isBoss ? 2.05 : 1.85;
+        const dy = Math.abs(eb.position.y - playerCenter.y);
+        const horizDist = Math.hypot(eb.position.x - playerCenter.x, eb.position.z - playerCenter.z);
+
+        if (horizDist < hitRadius && dy < 1.85) {
+            spawnExplosionEffect(eb.position, eb.userData.isBoss ? 0xfacc15 : 0xef4444, eb.userData.isBoss ? 12 : 6);
+            scene.remove(eb); enemyBullets.splice(i, 1);
+            reducePlayerHp(eb.userData.dmg || 10);
+        } else if (eb.userData.life <= 0) {
+            scene.remove(eb); enemyBullets.splice(i, 1);
+        }
+    }
+
     coins.forEach((c, i) => { c.rotation.z += 0.05; if (playerGroup.position.distanceTo(c.position) < 1.8) { scene.remove(c); coins.splice(i, 1); playerState.gold += 25; playSound('coin'); updateHUD(); } });
     lifeCrystals.forEach((c, i) => { c.rotation.y += 0.05; if (playerGroup.position.distanceTo(c.position) < 1.8) { scene.remove(c); lifeCrystals.splice(i, 1); playerState.hp = Math.min(playerState.maxHp, playerState.hp + 35); playSound('heal'); updateHUD(); } });
 
@@ -1034,7 +1292,18 @@ function animate() {
 }
 animate();
 
-function selectGender(gender) { playerState.gender = gender; scene.remove(playerGroup); playerGroup = createCharacterMesh(gender, 'player'); playerGroup.position.set(0, 0, 0); scene.add(playerGroup); document.getElementById('genderModal').style.display = 'none'; playerState.isPaused = false; playSound('coin'); showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name}!`); }
+function selectGender(gender) {
+    playerState.gender = gender;
+    scene.remove(playerGroup);
+    playerGroup = createCharacterMesh(gender, 'player');
+    playerGroup.position.set(0, 0, 0);
+    scene.add(playerGroup);
+    speechBubbleSprite = null;
+    document.getElementById('genderModal').style.display = 'none';
+    playerState.isPaused = false;
+    playSound('coin');
+    showToast(`Selamat bermain! Lawan ${currentLevelData.boss.name}!`);
+}
 function updateHUD() { document.getElementById('hudHp').innerText = playerState.hp + "/" + playerState.maxHp; document.getElementById('hudGold').innerText = playerState.gold; document.getElementById('hudEnemies').innerText = enemies.length + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0); }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
-function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); updateHUD(); }
+function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); updateHUD(); }
