@@ -2368,3 +2368,65 @@ function updateHUD() {
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
 function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
+// --- Patch Integrasi Real UI (tambahkan di bagian bawah script.js asli) ---
+let fpsFrames = 0;
+let fpsLastTime = performance.now();
+
+function handleQuickChatSubmit(e) {
+    if (e) e.preventDefault();
+    const input = document.getElementById('quickChatInput');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    const lower = text.toLowerCase();
+    if (lower === '/jet' || lower === 'jet') { cycleOrSummonPlayerJet(); return; }
+    if (lower === '/pet' || lower === 'shiba') { callPet(); return; }
+    if (lower === '/heal') {
+        playerState.hp = Math.min(playerState.maxHp, playerState.hp + 25);
+        playSound('heal');
+        updateHUD();
+        showToast('Pulih +25 HP!');
+        return;
+    }
+    mimicPlayerSpeech(text);
+}
+
+const _origUpdateHUD = updateHUD;
+updateHUD = function() {
+    _origUpdateHUD();
+    const hpBar = document.getElementById('hudHpBar');
+    if (hpBar) {
+        const pct = Math.max(0, Math.min(100, (playerState.hp / Math.max(1, playerState.maxHp)) * 100));
+        hpBar.style.width = pct + '%';
+    }
+};
+
+const _origToggleAutoAim = toggleAutoAim;
+toggleAutoAim = function() {
+    _origToggleAutoAim();
+    const reticle = document.getElementById('tacticalReticle');
+    const tag = document.getElementById('reticleTag');
+    if (reticle) reticle.classList.toggle('manual', !autoAimEnabled);
+    if (tag) tag.innerText = autoAimEnabled ? 'LOCK' : 'MANUAL';
+};
+
+const _origAnimate = animate;
+animate = function() {
+    _origAnimate();
+    fpsFrames++;
+    const now = performance.now();
+    if (now - fpsLastTime >= 650) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
+        fpsFrames = 0;
+        fpsLastTime = now;
+        const fpsEl = document.getElementById('hudFps');
+        if (fpsEl) fpsEl.innerText = `${Math.min(144, Math.max(15, fps))} FPS`;
+    }
+    const altEl = document.getElementById('hudAltitude');
+    if (altEl && playerGroup) {
+        const groundY = getTerrainHeight(playerGroup.position.x, playerGroup.position.z);
+        const alt = Math.max(0, Math.round(playerGroup.position.y - groundY));
+        altEl.innerText = `ALT ${alt}m`;
+    }
+};
