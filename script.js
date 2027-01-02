@@ -332,10 +332,9 @@ function makeJetLiveryTexture(livery = 'galaxy') {
                 y += (Math.random() - 0.5) * 110;
                 ctx.lineTo(x, y);
             }
-            ctx.strokeStyle = sColor(i);
+            ctx.strokeStyle = i % 2 === 0 ? '#fb923c' : '#facc15';
             ctx.stroke();
         }
-        function sColor(i) { return i % 2 === 0 ? '#fb923c' : '#facc15'; }
     } else if (livery === 'camo') {
         ctx.fillStyle = '#94a3b8';
         ctx.fillRect(0, 0, 512, 512);
@@ -372,8 +371,60 @@ const MAT_ROOF_BLUE = new THREE.MeshStandardMaterial({ map: makePatternTexture(0
 const MAT_GLASS = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.75, roughness: 0.12, transparent: true, opacity: 0.72 });
 const MAT_WINDOW_GLOW = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.45, roughness: 0.25 });
 
+// --- Sub-World Zones: Lapangan Luas -> Hutan Lebat, Gua Kristal & Rumah Besar di Gunung Berapi ---
+const WORLD_ZONES = {
+    field: {
+        id: 'field',
+        label: 'LAPANGAN LUAS',
+        fogDensity: 0.0022,
+        spawn: { x: 0, y: 0, z: 0 },
+        flatRadius: 0
+    },
+    forest: {
+        id: 'forest',
+        label: 'HUTAN LEBAT',
+        fogColor: 0x14532d,
+        fogDensity: 0.0105,
+        spawn: { x: -240, y: 0, z: 0 },
+        portal: { x: -95, z: 0, color: 0x4ade80 },
+        flatRadius: 56
+    },
+    cave: {
+        id: 'cave',
+        label: 'GUA KRISTAL',
+        fogColor: 0x0f172a,
+        fogDensity: 0.013,
+        spawn: { x: 0, y: 0, z: -245 },
+        portal: { x: 0, z: -98, color: 0x38bdf8 },
+        flatRadius: 52
+    },
+    volcano_house: {
+        id: 'volcano_house',
+        label: 'RUMAH GUNUNG BERAPI',
+        fogColor: 0x450a0a,
+        fogDensity: 0.0072,
+        spawn: { x: 250, y: 0, z: 0 },
+        portal: { x: 98, z: 0, color: 0xf97316 },
+        flatRadius: 62
+    }
+};
+
+let activeZoneId = 'field';
+let zoneCooldownUntil = 0;
+const zoneProps = [];
+const zonePortals = [];
+const zoneEnemies = [];
+let zoneBoss = null;
+const zoneLabels = [];
+
 function getTerrainHeight(x, z) {
     if (Math.abs(x) < 18 || Math.abs(z) < 18) return 0;
+    for (const key of Object.keys(WORLD_ZONES)) {
+        const zCfg = WORLD_ZONES[key];
+        if (zCfg.flatRadius > 0 && Math.hypot(x - zCfg.spawn.x, z - zCfg.spawn.z) < zCfg.flatRadius) {
+            return 0;
+        }
+    }
     return Math.sin(x * 0.035) * Math.cos(z * 0.035) * (currentLevelData.level * 1.1);
 }
 
@@ -424,6 +475,238 @@ function appendGameLog(msg, sql = '') {
     if (sqlEl && sql) sqlEl.innerHTML += `<br>${sql}`;
 }
 
+function createZoneLabelSprite(text, colorHex = '#fde047') {
+    const c = document.createElement('canvas');
+    c.width = 420; c.height = 100;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = colorHex;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(12, 12, 396, 76, 20);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 28px Fredoka, Nunito, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 210, 50);
+    const tex = new THREE.CanvasTexture(c);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.scale.set(8.5, 2.0, 1);
+    sprite.renderOrder = 997;
+    return sprite;
+}
+
+function clearZoneObjects() {
+    while (zoneProps.length) {
+        const obj = zoneProps.pop();
+        scene.remove(obj);
+    }
+    while (zoneEnemies.length) {
+        const e = zoneEnemies.pop();
+        scene.remove(e);
+        const idx = enemies.indexOf(e);
+        if (idx !== -1) enemies.splice(idx, 1);
+    }
+    if (zoneBoss) {
+        scene.remove(zoneBoss);
+        zoneBoss = null;
+    }
+    zoneLabels.length = 0;
+}
+
+function createPortalGate(targetZoneId, x, z, colorHex, labelText, isZoneProp = false) {
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(4.2, 0.36, 10, 28),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+    );
+    ring.position.y = 4.3;
+    const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.4, 4.7, 0.45, 16),
+        new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.32 })
+    );
+    pad.position.y = 0.25;
+    const label = createZoneLabelSprite(labelText, '#' + colorHex.toString(16).padStart(6, '0'));
+    label.position.set(0, 9.6, 0);
+    g.add(ring, pad, label);
+    g.position.set(x, getTerrainHeight(x, z), z);
+    scene.add(g);
+
+    if (isZoneProp) {
+        zoneProps.push(g);
+    } else {
+        dynamicEnvironment.push(g);
+    }
+    animatedProps.push({ mesh: ring, axis: 'y', speed: 0.025 });
+    zoneLabels.push(label);
+    zonePortals.push({ zoneId: targetZoneId, labelText, x, z, radius: 5.6, colorHex });
+}
+
+function buildWorldZonePortals() {
+    zonePortals.length = 0;
+    createPortalGate('forest', WORLD_ZONES.forest.portal.x, WORLD_ZONES.forest.portal.z, WORLD_ZONES.forest.portal.color, '🌲 Hutan Lebat', false);
+    createPortalGate('cave', WORLD_ZONES.cave.portal.x, WORLD_ZONES.cave.portal.z, WORLD_ZONES.cave.portal.color, '💎 Gua Kristal', false);
+    createPortalGate('volcano_house', WORLD_ZONES.volcano_house.portal.x, WORLD_ZONES.volcano_house.portal.z, WORLD_ZONES.volcano_house.portal.color, '🌋 Rumah Gunung', false);
+}
+
+function buildZoneInterior(zoneId) {
+    clearZoneObjects();
+    zonePortals.length = 0;
+
+    if (zoneId === 'field') {
+        buildWorldZonePortals();
+        return;
+    }
+
+    const zCfg = WORLD_ZONES[zoneId];
+    const cx = zCfg.spawn.x;
+    const cz = zCfg.spawn.z;
+
+    // Portal keluar kembali ke lapangan luas
+    createPortalGate('field', cx, cz + 18, 0xfde047, '⬅️ Lapangan Luas', true);
+
+    if (zoneId === 'forest') {
+        const floor = new THREE.Mesh(
+            new THREE.CircleGeometry(54, 32),
+            new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.95 })
+        );
+        floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.05, cz); floor.receiveShadow = true;
+        scene.add(floor); zoneProps.push(floor);
+
+        for (let i = 0; i < 105; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 18 + Math.random() * 34;
+            const tx = cx + Math.cos(ang) * rad;
+            const tz = cz + Math.sin(ang) * rad;
+            const tree = createVariedFlora(tx, tz, 2);
+            tree.scale.setScalar(1.2 + Math.random() * 0.9);
+            scene.add(tree); zoneProps.push(tree);
+        }
+
+        const mushMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.45 });
+        for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), mushMat);
+            m.position.set(cx + Math.cos(a) * 14, 0.45, cz + Math.sin(a) * 14);
+            scene.add(m); zoneProps.push(m);
+        }
+    } else if (zoneId === 'cave') {
+        const floor = new THREE.Mesh(
+            new THREE.CircleGeometry(50, 32),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 })
+        );
+        floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0.05, cz); floor.receiveShadow = true;
+        scene.add(floor); zoneProps.push(floor);
+
+        const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(50, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.95, side: THREE.BackSide })
+        );
+        dome.position.set(cx, 0, cz); scene.add(dome); zoneProps.push(dome);
+
+        const crystalMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0284c7, emissiveIntensity: 0.85, roughness: 0.15 });
+        for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * Math.PI * 2;
+            const r = 12 + (i % 4) * 9;
+            const cMesh = new THREE.Mesh(new THREE.OctahedronGeometry(1.5 + (i % 3) * 0.75), crystalMat);
+            cMesh.position.set(cx + Math.cos(a) * r, 1.5, cz + Math.sin(a) * r);
+            scene.add(cMesh); zoneProps.push(cMesh);
+        }
+    } else if (zoneId === 'volcano_house') {
+        const ground = new THREE.Mesh(
+            new THREE.CircleGeometry(60, 32),
+            new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.95 })
+        );
+        ground.rotation.x = -Math.PI / 2; ground.position.set(cx, 0.04, cz); ground.receiveShadow = true;
+        scene.add(ground); zoneProps.push(ground);
+
+        const crater = new THREE.Mesh(
+            new THREE.CylinderGeometry(42, 60, 28, 24, 1, true),
+            new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.95, side: THREE.DoubleSide })
+        );
+        crater.position.set(cx, 13, cz); scene.add(crater); zoneProps.push(crater);
+
+        const lavaRing = new THREE.Mesh(
+            new THREE.RingGeometry(28, 41, 32),
+            new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide })
+        );
+        lavaRing.rotation.x = -Math.PI / 2; lavaRing.position.set(cx, 0.12, cz);
+        scene.add(lavaRing); zoneProps.push(lavaRing);
+
+        // Rumah besar di dalam gunung berapi
+        const mansion = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(30, 13, 26), MAT_STONE);
+        base.position.y = 6.5; base.castShadow = true; mansion.add(base);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(24, 11, 4), MAT_ROOF_RED);
+        roof.rotation.y = Math.PI / 4; roof.position.y = 18.5; mansion.add(roof);
+
+        const doorGlow = new THREE.Mesh(new THREE.BoxGeometry(6.5, 8.5, 0.7), MAT_WINDOW_GLOW);
+        doorGlow.position.set(0, 4.25, 13.1); mansion.add(doorGlow);
+
+        addWindowsRow(mansion, 8.2, 13.1, [-9, -4.5, 4.5, 9]);
+        mansion.position.set(cx, 0, cz - 12);
+        scene.add(mansion); zoneProps.push(mansion);
+
+        // Penjaga boss di depan rumah gunung berapi
+        const guardBoss = createBeastBossMesh({ name: 'Penjaga Kawah', animal: 'titan', color: 0x991b1b, hp: 550, dmg: 22 });
+        guardBoss.position.set(cx, 0, cz + 4);
+        guardBoss.userData = { name: 'Penjaga Kawah', hp: 550, maxHp: 550, dmg: 22, shootCooldown: 65, isZoneBoss: true };
+        scene.add(guardBoss);
+        zoneBoss = guardBoss;
+    }
+
+    const count = zoneId === 'volcano_house' ? 5 : 4;
+    for (let i = 0; i < count; i++) {
+        const e = createCharacterMesh('male', 'enemy');
+        const ang = (i / count) * Math.PI * 2;
+        e.position.set(cx + Math.cos(ang) * 14, 0, cz + Math.sin(ang) * 14 - 4);
+        e.userData = { hp: 70 + currentLevelData.level * 15, shootCooldown: 55 + i * 15 };
+        scene.add(e); enemies.push(e); zoneEnemies.push(e);
+    }
+    updateHUD();
+}
+
+function enterWorldZone(zoneId) {
+    const now = performance.now();
+    if (now < zoneCooldownUntil || zoneId === activeZoneId) return;
+    const cfg = WORLD_ZONES[zoneId];
+    if (!cfg) return;
+
+    zoneCooldownUntil = now + 1400;
+    activeZoneId = zoneId;
+
+    const fogHex = zoneId === 'field' ? currentLevelData.fogColor : cfg.fogColor;
+    scene.background.setHex(fogHex);
+    scene.fog.color.setHex(fogHex);
+    scene.fog.density = cfg.fogDensity;
+
+    playerGroup.position.set(cfg.spawn.x, cfg.spawn.y, cfg.spawn.z);
+    if (playerState.mode === 'plane' && playerState.activeVehicle) {
+        playerState.activeVehicle.position.copy(playerGroup.position);
+    }
+
+    buildZoneInterior(zoneId);
+    const locEl = document.getElementById('hudLocationName');
+    if (locEl) locEl.innerText = zoneId === 'field' ? currentLevelData.name : cfg.label;
+    playSound('coin');
+    showToast(`Masuk ke ${cfg.label}!`);
+    appendGameLog(`Berpindah zona ke ${cfg.label}.`);
+}
+
+function checkZonePortalCollisions() {
+    if (playerState.isPaused || playerState.isGameOver || playerState.isVictory) return;
+    const px = playerGroup.position.x;
+    const pz = playerGroup.position.z;
+    for (const p of zonePortals) {
+        if (Math.hypot(px - p.x, pz - p.z) < p.radius) {
+            enterWorldZone(p.zoneId);
+            break;
+        }
+    }
+}
+
 function buildParkProps() {
     const pathMat = new THREE.MeshStandardMaterial({ map: createDirtPathTexture(), roughness: 0.92 });
     const roadNS = new THREE.Mesh(new THREE.BoxGeometry(10, 0.08, 180), pathMat); roadNS.position.set(0, 0.04, 0); roadNS.receiveShadow = true; scene.add(roadNS); dynamicEnvironment.push(roadNS);
@@ -448,16 +731,19 @@ function createVariedFlora(x, z, lvl) {
 }
 
 function buildEnvironmentForLevel(levelObj) {
+    clearZoneObjects();
     dynamicEnvironment.forEach(obj => scene.remove(obj)); dynamicEnvironment.length = 0; animatedProps.length = 0; collisionBoxes.length = 0;
-    scene.background.setHex(levelObj.fogColor); scene.fog.color.setHex(levelObj.fogColor);
+    activeZoneId = 'field';
+    scene.background.setHex(levelObj.fogColor); scene.fog.color.setHex(levelObj.fogColor); scene.fog.density = WORLD_ZONES.field.fogDensity;
     if (terrainMesh) scene.remove(terrainMesh);
-    const terrainGeo = new THREE.PlaneGeometry(460, 460, 64, 64); terrainGeo.rotateX(-Math.PI / 2);
+    const terrainGeo = new THREE.PlaneGeometry(660, 660, 72, 72); terrainGeo.rotateX(-Math.PI / 2);
     const posAttr = terrainGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) posAttr.setY(i, getTerrainHeight(posAttr.getX(i), posAttr.getZ(i)));
     terrainGeo.computeVertexNormals();
     terrainMesh = new THREE.Mesh(terrainGeo, new THREE.MeshStandardMaterial({ map: createProceduralGrassTexture(levelObj), roughness: 0.88 }));
     terrainMesh.receiveShadow = true; scene.add(terrainMesh); dynamicEnvironment.push(terrainMesh);
     buildParkProps();
+    buildWorldZonePortals();
     for (let t = 0; t < 55; t++) {
         const rx = (Math.random() - 0.5) * 320, rz = (Math.random() - 0.5) * 320;
         if (Math.abs(rx) > 16 && Math.abs(rz) > 16) { const tree = createVariedFlora(rx, rz, levelObj.level); scene.add(tree); dynamicEnvironment.push(tree); }
@@ -514,7 +800,7 @@ function triggerEnemyDefeatScream(targetObj, isBoss = false) {
     const line = lines[Math.floor(Math.random() * lines.length)];
 
     playSound(isBoss ? 'boss_roar' : 'scream');
-    appendGameLog(`${isBoss ? '👑 ' + currentLevelData.boss.name : 'Musuh'} berteriak: "${line}"`);
+    appendGameLog(`${isBoss ? '👑 ' + (targetObj.userData?.name || currentLevelData.boss.name) : 'Musuh'} berteriak: "${line}"`);
 
     const pos = targetObj.position.clone().add(new THREE.Vector3(0, isBoss ? 5.8 : 3.9, 0));
     const mat = new THREE.SpriteMaterial({
@@ -903,7 +1189,6 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     });
     const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
-    // Badan utama & sayap delta menyatu (gaya F-22/F-35 low-poly Roblox)
     const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 7.6), hullMat);
     fuselage.position.set(0, 1.15, 0); fuselage.castShadow = true; jet.add(fuselage);
 
@@ -919,26 +1204,22 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     const canardR = canardL.clone(); canardR.position.x = -1.8; canardR.rotation.y = 0.25;
     jet.add(canardL, canardR);
 
-    // Twin vertical stabilizers (miring keluar seperti gambar referensi)
     const tailL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.35, 2.1), hullMat);
     tailL.position.set(1.38, 2.25, -2.95); tailL.rotation.z = -0.34; tailL.rotation.x = -0.28; tailL.castShadow = true;
     const tailR = tailL.clone();
     tailR.position.x = -1.38; tailR.rotation.z = 0.34;
     jet.add(tailL, tailR);
 
-    // Air intake samping
     const intakeMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
     const intakeL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 1.4), intakeMat);
     intakeL.position.set(1.18, 0.92, 1.6);
     const intakeR = intakeL.clone(); intakeR.position.x = -1.18;
     jet.add(intakeL, intakeR);
 
-    // Kanopi kaca
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 2.55), canopyMat);
     canopy.position.set(0, 1.82, 1.85); canopy.rotation.x = -0.08;
     jet.add(canopy);
 
-    // Twin afterburner nozzles + api
     const flames = [];
     [-0.58, 0.58].forEach(nx => {
         const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.54, 1.15, 10), nozzleMat);
@@ -949,7 +1230,6 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
         flames.push(flame);
     });
 
-    // Roda pendaratan
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
     [[0, 0.25, 2.9], [-1.35, 0.25, -0.7], [1.35, 0.25, -0.7]].forEach(([wx, wy, wz]) => {
         const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.28, 10), wheelMat);
@@ -958,7 +1238,7 @@ function createStealthJetMesh(livery = 'galaxy', canopyHex = 0x22d3ee) {
     });
 
     jet.userData.flames = flames;
-    jet.userData.propeller = { rotation: { z: 0 } }; // kompatibel dengan kode kontrol lama
+    jet.userData.propeller = { rotation: { z: 0 } };
     return jet;
 }
 
@@ -1037,9 +1317,6 @@ function cycleOrSummonPlayerJet() {
 const bullets = [], enemyBullets = [];
 let enemies = [];
 
-/* =========================================================================
- * ENEMY AIR SQUADRONS (Pesawat Musuh Berpilot - Terpisah dari Jet Pemain)
- * ========================================================================= */
 const EnemyAirSystem = (() => {
     const airPlanes = [];
     const enemyProjectiles = [];
@@ -1311,16 +1588,20 @@ function spawnBossForLevel(levelObj) {
 function updateBossHUD() {
     const box = document.getElementById('bossHudBox');
     if (!box) return;
-    if (!currentBoss || currentBoss.userData.hp <= 0) { box.style.display = 'none'; return; }
+    const activeBossObj = (zoneBoss && zoneBoss.userData && zoneBoss.userData.hp > 0)
+        ? zoneBoss
+        : ((currentBoss && currentBoss.userData && currentBoss.userData.hp > 0) ? currentBoss : null);
+    if (!activeBossObj) { box.style.display = 'none'; return; }
     box.style.display = 'block';
-    const pct = Math.max(0, Math.min(100, (currentBoss.userData.hp / currentBoss.userData.maxHp) * 100));
-    document.getElementById('bossNameLabel').innerText = `👑 ${currentBoss.userData.name}`;
-    document.getElementById('bossHpText').innerText = `${Math.ceil(currentBoss.userData.hp)}/${currentBoss.userData.maxHp}`;
+    const pct = Math.max(0, Math.min(100, (activeBossObj.userData.hp / activeBossObj.userData.maxHp) * 100));
+    document.getElementById('bossNameLabel').innerText = `👑 ${activeBossObj.userData.name}`;
+    document.getElementById('bossHpText').innerText = `${Math.ceil(activeBossObj.userData.hp)}/${activeBossObj.userData.maxHp}`;
     document.getElementById('bossHpBar').style.width = `${pct}%`;
 }
 
 function spawnEnemiesForLevel(count) {
     enemies.forEach(e => scene.remove(e)); enemies = [];
+    zoneEnemies.length = 0;
     for (let i = 0; i < count; i++) {
         const enemy = createCharacterMesh('male', 'enemy');
         let rx = (Math.random() - 0.5) * 180, rz = (Math.random() - 0.5) * 180;
@@ -1347,7 +1628,6 @@ function spawnCoins(amount = 45) {
 }
 spawnCoins(45);
 
-// --- Kotak Harta Karun & Kado / Kotak Misteri ---
 const treasureChests = [];
 const mysteryGifts = [];
 
@@ -1511,6 +1791,13 @@ function renderMinimap() {
         if (Math.hypot(dx, dz) < radius) { ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 3, 0, Math.PI * 2); ctxMap.fill(); }
     });
     EnemyAirSystem.drawOnMinimap(ctxMap, center, center, scale, playerGroup.position);
+    zonePortals.forEach(p => {
+        const dx = (p.x - playerGroup.position.x) * scale, dz = (p.z - playerGroup.position.z) * scale;
+        if (Math.hypot(dx, dz) < radius) {
+            ctxMap.fillStyle = '#' + (p.colorHex || 0x4ade80).toString(16).padStart(6, '0');
+            ctxMap.beginPath(); ctxMap.arc(center + dx, center + dz, 4, 0, Math.PI * 2); ctxMap.fill();
+        }
+    });
     ctxMap.fillStyle = '#f59e0b';
     treasureChests.forEach(c => {
         const dx = (c.mesh.position.x - playerGroup.position.x) * scale, dz = (c.mesh.position.z - playerGroup.position.z) * scale;
@@ -1557,6 +1844,7 @@ function reducePlayerHp(amount) {
 
 function checkLevelVictory() {
     if (playerState.isVictory || playerState.isGameOver) return;
+    if (activeZoneId !== 'field') return;
     if (enemies.length > 0 || (currentBoss && currentBoss.userData.hp > 0)) return;
     playerState.isVictory = true; playerState.isPaused = true; resetJoystick();
     const bonus = 150 + currentLevelData.level * 75;
@@ -2085,6 +2373,7 @@ function getStraightAimDirection(originPos, fallbackYaw) {
     let bestScore = Infinity;
     const candidates = [...enemies, ...EnemyAirSystem.getCandidates()];
     if (currentBoss && currentBoss.userData.hp > 0) candidates.push(currentBoss);
+    if (zoneBoss && zoneBoss.userData.hp > 0) candidates.push(zoneBoss);
 
     for (const obj of candidates) {
         const toObj = new THREE.Vector3().subVectors(obj.position, originPos);
@@ -2105,7 +2394,8 @@ function getStraightAimDirection(originPos, fallbackYaw) {
 
     if (!bestTarget) return forward;
     const isAirPlane = EnemyAirSystem.getCandidates().includes(bestTarget);
-    const targetCenter = bestTarget.position.clone().add(new THREE.Vector3(0, bestTarget === currentBoss ? 2.4 : (isAirPlane ? 0.3 : 1.5), 0));
+    const isAnyBoss = bestTarget === currentBoss || bestTarget === zoneBoss;
+    const targetCenter = bestTarget.position.clone().add(new THREE.Vector3(0, isAnyBoss ? 2.4 : (isAirPlane ? 0.3 : 1.5), 0));
     const aimDir = new THREE.Vector3().subVectors(targetCenter, originPos);
     if (aimDir.lengthSq() < 0.001) return forward;
 
@@ -2166,6 +2456,7 @@ function animate() {
     const dt = frameClock.getDelta();
     for (let i = activeParticles.length - 1; i >= 0; i--) { const p = activeParticles[i]; p.mesh.position.add(p.vel); p.vel.y -= 0.03; p.life--; if (p.life <= 0) { scene.remove(p.mesh); activeParticles.splice(i, 1); } }
     animatedProps.forEach(item => { item.mesh.rotation[item.axis] += item.speed; });
+    zoneLabels.forEach(lbl => { lbl.quaternion.copy(camera.quaternion); });
 
     const nowAnim = performance.now();
     for (let i = activeEnemyBubbles.length - 1; i >= 0; i--) {
@@ -2217,6 +2508,8 @@ function animate() {
         }
     }
 
+    checkZonePortalCollisions();
+
     if (isJetMode) {
         if (keys.space) playerGroup.position.y = Math.min(48, playerGroup.position.y + 0.42);
         if (keys.shift) playerGroup.position.y = Math.max(getTerrainHeight(playerGroup.position.x, playerGroup.position.z), playerGroup.position.y - 0.42);
@@ -2252,11 +2545,35 @@ function animate() {
         }
     }
 
+    if (zoneBoss && zoneBoss.userData.hp > 0) {
+        const dx = playerGroup.position.x - zoneBoss.position.x, dz = playerGroup.position.z - zoneBoss.position.z, dist = Math.hypot(dx, dz);
+        if (dist < 65) {
+            if (dist > 12) { zoneBoss.position.x += (dx / dist) * 0.06; zoneBoss.position.z += (dz / dist) * 0.06; zoneBoss.position.y = getTerrainHeight(zoneBoss.position.x, zoneBoss.position.z); }
+            zoneBoss.rotation.y = Math.atan2(dx, dz); zoneBoss.userData.shootCooldown--;
+            if (zoneBoss.userData.shootCooldown <= 0) { enemyShoot(zoneBoss, true); zoneBoss.userData.shootCooldown = 70; }
+        }
+    }
+
     EnemyAirSystem.checkPlayerBullets(bullets);
 
     for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i]; b.position.addScaledVector(b.userData.dir, 1.35); b.userData.life--; let hit = false;
-        if (currentBoss && currentBoss.userData.hp > 0 && b.position.distanceTo(currentBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 5.4) {
+        if (zoneBoss && zoneBoss.userData.hp > 0 && b.position.distanceTo(zoneBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 5.4) {
+            zoneBoss.userData.hp -= b.userData.damage; spawnExplosionEffect(b.position, 0xf97316, b.userData.isBomb ? 20 : 6);
+            if (zoneBoss.userData.hp <= 0) {
+                zoneBoss.userData.hp = 0;
+                triggerEnemyDefeatScream(zoneBoss, true);
+                spawnExplosionEffect(zoneBoss.position, 0xfacc15, 32);
+                playSound('explosion');
+                scene.remove(zoneBoss);
+                zoneBoss = null;
+                playerState.gold += 200;
+                playerState.score += 650;
+                showToast('🌋 Penjaga Kawah Kalah! +650 Poin & +200 Gold');
+            }
+            updateBossHUD(); updateHUD(); scene.remove(b); bullets.splice(i, 1); hit = true;
+        }
+        if (!hit && currentBoss && currentBoss.userData.hp > 0 && b.position.distanceTo(currentBoss.position.clone().add(new THREE.Vector3(0, 2.2, 0))) < 5.4) {
             currentBoss.userData.hp -= b.userData.damage; spawnExplosionEffect(b.position, 0xfacc15, b.userData.isBomb ? 20 : 6);
             if (b.userData.isBomb) playSound('explosion');
             if (currentBoss.userData.hp <= 0) {
@@ -2382,10 +2699,12 @@ function updateHUD() {
     document.getElementById('hudGold').innerText = playerState.gold;
     const hudScore = document.getElementById('hudScore');
     if (hudScore) hudScore.innerText = playerState.score;
-    document.getElementById('hudEnemies').innerText = enemies.length + EnemyAirSystem.getCount() + (currentBoss && currentBoss.userData.hp > 0 ? 1 : 0);
+    const zoneBossCount = (zoneBoss && zoneBoss.userData.hp > 0) ? 1 : 0;
+    const mainBossCount = (currentBoss && currentBoss.userData.hp > 0) ? 1 : 0;
+    document.getElementById('hudEnemies').innerText = enemies.length + EnemyAirSystem.getCount() + mainBossCount + zoneBossCount;
 }
 function showToast(text) { const toast = document.getElementById('toastMsg'); document.getElementById('toastText').innerText = text; toast.style.display = 'block'; setTimeout(() => toast.style.display = 'none', 2500); }
-function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
+function restartGame() { resetJoystick(); playerState.hp = playerState.maxHp; playerState.score = 0; playerState.invulnUntil = 0; playerState.isGameOver = false; playerState.isVictory = false; playerState.isPaused = false; playerState.mode = 'walk'; playerState.activeVehicle = null; playerGroup.visible = true; playerGroup.position.set(0, 0, 0); document.getElementById('gameOverScreen').style.display = 'none'; buildEnvironmentForLevel(currentLevelData); spawnEnemiesForLevel(currentLevelData.enemies); spawnCoins(45); spawnTreasureChests(8); spawnMysteryGifts(14); spawnCrystals(18); updateHUD(); }
 
 // =========================================================================
 // FITUR PANDUAN PERMAINAN (Auto-Inject HTML/CSS + Tab PC / Android / iOS)
@@ -2413,8 +2732,8 @@ function getGuidePlatformContent(platform) {
                 'Pause / Lanjut permainan: tekan P (atau Esc saat tidak ada menu terbuka).', 'Tutup jendela / menu aktif: tekan Esc.'
             ],
             tips: [
-                'Gunakan tombol bidik (LOCK / LURUS) untuk beralih antara bidik otomatis ke target terdekat atau tembakan lurus.',
-                'Kumpulkan koin, kristal darah, peti harta karun, dan kado misteri untuk bonus Gold, HP, dan boost lari.'
+                'Masuk portal di lapangan luas untuk menjelajahi Hutan Lebat, Gua Kristal, dan Rumah Besar di Gunung Berapi.',
+                'Gunakan tombol bidik (LOCK / LURUS) untuk beralih antara bidik otomatis ke target terdekat atau tembakan lurus.'
             ]
         },
         android: {
@@ -2426,7 +2745,7 @@ function getGuidePlatformContent(platform) {
                 'Layar mendatar: ketuk layar atau tombol Kunci Landscape untuk mengaktifkan mode landscape.'
             ],
             tips: [
-                'Jika tampilan terasa sempit di posisi potret, tekan tombol Kunci Landscape di pojok kanan bawah.',
+                'Cari portal cahaya di lapangan untuk masuk ke Hutan Lebat, Gua Kristal, dan Rumah Gunung Berapi.',
                 'Buka menu Toko, Bangunan, atau Level untuk membeli senjata, potion, dan membangun markas.'
             ]
         },
@@ -2439,7 +2758,7 @@ function getGuidePlatformContent(platform) {
             ],
             tips: [
                 'Ketuk layar sekali sebelum memakai fitur suara (TIRU) agar audio browser aktif.',
-                'Pantau HP, koin, kristal, dan peti harta karun di minimap untuk bertahan melawan Boss.'
+                'Pantau HP, koin, kristal, peti harta karun, dan portal zona di minimap.'
             ]
         }
     };
